@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "name": "fixture",
+  "title": "Asking for a match",
+  "goal": "A visitor asks for a match",
+  "main": true,
+  "surface": "website",
+  "stages": [
+    {
+      "id": "arrive",
+      "label": "Lands on the weight page",
+      "paths": [
+        "/"
+      ],
+      "goal": "Find out what a match costs",
+      "action": "Reads the page and scrolls to the weight box",
+      "place": "At home, with his own phone in hand",
+      "thought": "Is this for someone like me?",
+      "mood": "Hopeful, a little wary",
+      "pain": "The weight box sits far down the page",
+      "chance": "Put the weight box under the headline",
+      "event": "page_view",
+      "experiences": [
+        "own-weight",
+        "cases"
+      ]
+    },
+    {
+      "id": "enter",
+      "label": "Types a weight",
+      "paths": [
+        "*"
+      ],
+      "event": "weight_entered",
+      "experiences": [
+        "empty-weight",
+        "cases"
+      ]
+    }
+  ]
+}

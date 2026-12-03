@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UX rules clean</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/18px sans-serif; }
+  button, input, select { font: inherit; }
+  header, main { width: 340px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header input { width: 140px; min-height: 24px; }
+  h2, h3 { margin: 12px 0; font: 16px/20px sans-serif; }
+  p, label { max-width: 320px; }
+  button { display: block; margin: 12px 0 0; min-height: 24px; padding: 4px 8px; background: #fff; color: #111; border: 1px solid #111; }
+  label { display: block; margin: 12px 0 0; }
+  fieldset { width: 320px; margin: 12px 0 0; padding: 12px; border: 1px solid #111; }
+  fieldset label:first-of-type { margin-top: 0; }
+  input[type=text], select { display: block; width: 200px; min-height: 24px; margin-top: 4px; }
+  #fitts { display: flex; align-items: flex-start; gap: 12px; width: 292px; margin: 12px 0 0; }
+  #fitts > * { flex: 0 0 auto; margin: 0; }
+  #secondary { width: 120px; height: 44px; }
+  #start { width: 160px; height: 48px; }
+  .filled { background: #143028; color: #fff; border-color: #143028; }
+  #sw { display: inline-block; min-width: 24px; min-height: 24px; margin-top: 12px; }
+  [role=dialog] p { display: flex; gap: 12px; max-width: 320px; }
+  [role=dialog] button { margin: 0; }
+  #logo { font: 700 20px/24px sans-serif; color: inherit; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <a id="logo" href="/">Northwind</a>
+  <input id="search" type="search" aria-label="Search">
+  <a id="bag" href="/cart">Cart</a>
+</header>
+<main>
+<div id="fitts">
+  <button id="secondary" type="button">Learn more</button>
+  <button id="start" class="filled" type="button">Get started</button>
+</div>
+<form onsubmit="return false">
+<fieldset id="plans">
+  <legend>Plan</legend>
+  <label><input type="radio" name="plan" value="basic" checked> Basic $9/mo</label>
+  <label><input type="radio" name="plan" value="pro"> Pro $29/mo</label>
+</fieldset>
+<fieldset id="billing">
+  <legend>Billing</legend>
+  <label><input type="radio" name="bill" value="monthly" checked> Monthly</label>
+  <label><input type="radio" name="bill" value="annual"> Annual</label>
+</fieldset>
+<label><input id="news" type="checkbox"> Send me offers</label>
+<label><input id="prot" type="checkbox"> Add Premium Protection for $4.99 a month</label>
+<label><input id="terms" type="checkbox"> I agree to the terms</label>
+<p><span id="sw" role="switch" aria-checked="false" aria-label="Auto-renew" tabindex="0">Auto-renew</span></p>
+<button id="annual" type="button" aria-pressed="false">Annual billing</button>
+<label for="country">Country</label>
+<select id="country" aria-label="Country"><option value="" selected>Choose one</option><option value="us">US</option></select>
+<label for="ship">Shipping</label>
+<select id="ship" aria-label="Shipping"><option value="std" selected>Standard</option><option value="exp">Express $15</option></select>
+<label for="amount">Amount</label>
+<input id="amount" type="text" inputmode="numeric" aria-describedby="amount-hint">
+<p id="amount-hint">1,200 is accepted</p>
+<h2>Your weight is 180 lb</h2>
+<label for="weight">Weight</label>
+<input id="weight" type="text" value="180">
+<p id="figure">12,000</p>
+<fieldset id="delivery">
+  <legend>Delivery window</legend>
+  <label><input type="radio" name="window" value="morning" checked> Morning</label>
+  <label><input type="radio" name="window" value="afternoon"> Afternoon</label>
+  <label><input type="radio" name="window" value="evening"> Evening</label>
+</fieldset>
+<button id="show-total" type="button">Show total</button>
+<p id="total"></p>
+</form>
+<section id="result" aria-label="Result">
+  <h2>Result</h2>
+  <p>You are in. Check your email next.</p>
+</section>
+<div id="delete-dialog" role="dialog" aria-labelledby="del-title">
+  <h2 id="del-title">Delete account?</h2>
+  <p><button type="button">Delete account</button><button type="button">Keep account</button></p>
+</div>
+<p id="done"></p>
+</main>
+<script>
+  document.getElementById("show-total").addEventListener("click", function () {
+    document.getElementById("total").textContent = "Total $29";
+  });
+  document.querySelector("main").addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button || button.id === "show-total") return;
+    document.getElementById("done").textContent = button.textContent;
+  });
+</script>
+</body>
+</html>

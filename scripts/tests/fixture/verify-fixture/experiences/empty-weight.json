@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "name": "empty-weight",
+  "status": "approved",
+  "goal": "A visitor clears the weight field and learns what to type",
+  "path": "/",
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    },
+    "error": {
+      "role": "alert",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "clear",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      }
+    },
+    {
+      "id": "s2",
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "id": "s3",
+      "do": "expect",
+      "read": "error",
+      "matches": "Enter 90 to 700",
+      "today": "^$",
+      "open": "F1",
+      "should": "When the weight box is empty, the page asks for a weight from 90 to 700.",
+      "today_is": "It says nothing."
+    },
+    {
+      "id": "s4",
+      "do": "expect",
+      "read": "weight",
+      "matches": "^$",
+      "today": "^90$",
+      "open": "F1",
+      "should": "The box stays empty until he types.",
+      "today_is": "The page writes 90 into the box by itself."
+    }
+  ]
+}

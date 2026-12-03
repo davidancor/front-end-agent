@@ -1,0 +1,161 @@
+// Joins the run folder, the funnel files, and the findings into the journeys the page shows.
+// Effort is summed over the dark-theme walks. Every plain word comes from journey-words.js.
+const W = require("./journey-words");
+
+const MIN_BAR_PERCENT = 2;
+const SIZES = ["phone", "desktop"];
+
+const named = (ledger, name) => ledger.experiences.filter((e) => e.name === name);
+const darkOf = (entries, size) => entries.filter((e) => e.size === size && e.theme === "dark");
+const pick = (entries, size) => darkOf(entries, size)[0] || entries.find((e) => e.size === size) || null;
+
+// The step records a walk counts: setup steps stay out, case walks are flattened in.
+function walkSteps(entry) {
+  return entry.steps.flatMap((s) => {
+    if (s.do === "setup" || s.skipped) return [];
+    return s.do === "cases" ? s.walks.flatMap((w) => w.steps) : [s];
+  });
+}
+
+const walkTotals = (entry) => entry.totals;
+
+// The visitor's own steps. The walks of a cases step probe the box and are no part of the journey.
+function ownTotals(entry) {
+  const steps = entry.steps.filter((s) => s.do !== "setup" && s.do !== "cases" && !s.skipped);
+  const sum = (key) => steps.reduce((n, s) => n + s[key], 0);
+  return { clicks: sum("clicks"), keys: sum("keys"), scroll_screens: W.round1(sum("scroll_px") / entry.viewport.height) };
+}
+
+function effortOf(entries, size, totalsOf) {
+  const rows = darkOf(entries, size);
+  if (!rows.length) return null;
+  const sum = (key) => rows.reduce((n, e) => n + totalsOf(e)[key], 0);
+  return { clicks: sum("clicks"), keys: sum("keys"), screens: W.round1(sum("scroll_screens")) };
+}
+
+const costLine = (entries, size, totalsOf = walkTotals) => {
+  const effort = effortOf(entries, size, totalsOf);
+  return effort ? W.effortSentence(effort, size) : null;
+};
+
+const failedOf = (entry) => entry.expectations.filter((x) => x.state !== "pass").map((x) => ({ text: W.todayText(x), code: x.open || "" }));
+
+function shotsOf(entry) {
+  const shots = [];
+  for (const s of entry.steps) {
+    if (s.skipped) continue;
+    if (s.do === "cases") s.walks.filter((w) => w.screenshot).forEach((w) => shots.push({ src: w.screenshot, caption: W.caseCaption(s, w) }));
+    else if (s.screenshot) shots.push({ src: s.screenshot, caption: W.caption(s, entry) });
+  }
+  return shots;
+}
+
+function walkView(name, entries) {
+  const phone = pick(entries, "phone");
+  const desktop = pick(entries, "desktop");
+  const main = phone || desktop;
+  const failed = [main, desktop].find((e) => e && e.error);
+  return {
+    name,
+    goal: main.goal || name,
+    cost: costLine(entries, main.size),
+    size: main.size,
+    shots: shotsOf(main),
+    desktopShots: phone && desktop ? shotsOf(desktop) : [],
+    rows: main.expectations.map((x) => ({ ok: x.state === "pass", should: W.shouldText(x), today: W.todayText(x), code: x.open || "" })),
+    failure: failed ? { step: failed.error.step, message: failed.error.message, screenshot: failed.error.screenshot } : null,
+  };
+}
+
+function dropAfter(data, stage, next) {
+  if (!next) return null;
+  const d = data && (data.drop_off || []).find((x) => x.from === stage.id && x.to === next.id);
+  if (d && typeof d.value === "number") return { left: Math.round(d.value * 100), why: d.why || "" };
+  return { left: null, why: (d && d.why) || "There are no numbers for this." };
+}
+
+function observationsOf(data, stage) {
+  const found = data && (data.stages || []).find((s) => s.id === stage.id);
+  return ((found && found.observations) || []).map((o) => ({ count: o.count, unit: W.unitName(o.unit), period: W.periodText(o.period), source: o.source }));
+}
+
+function hurtsOf(entries, names) {
+  const walks = names.map((n) => pick(entries.filter((e) => e.name === n), "phone") || pick(entries.filter((e) => e.name === n), "desktop")).filter(Boolean);
+  const problems = walks.flatMap(failedOf);
+  const flags = walks.flatMap((e) => W.flagSentences(walkSteps(e), e.viewport));
+  const unique = (list, key) => list.filter((x, i) => list.findIndex((y) => key(y) === key(x)) === i);
+  return { problems: unique(problems, (p) => `${p.text}|${p.code}`), flags: [...new Set(flags)] };
+}
+
+function stageCard({ stage, index, funnel, data, ctx }) {
+  const names = [...new Set(stage.experiences)];
+  const entries = names.flatMap((n) => named(ctx.ledger, n));
+  const observations = observationsOf(data, stage);
+  const walked = entries.length > 0;
+  const findings = ctx.findings.filter((f) => f.stage === stage.id && (f.funnel ? f.funnel === funnel.name : walked));
+  return {
+    n: index + 1,
+    label: stage.label || stage.id,
+    observations,
+    walked,
+    noWalks: stage.experiences.length === 0,
+    phone: costLine(entries, "phone", ownTotals),
+    desktop: costLine(entries, "desktop", ownTotals),
+    ...hurtsOf(entries, names),
+    findings: findings.map((f) => ({ code: f.code, problem: f.problem })),
+    after: dropAfter(data, stage, funnel.stages[index + 1]),
+  };
+}
+
+function journeyOf({ funnel, number, funnels, ctx }) {
+  const data = (ctx.stageData && ctx.stageData.funnels && ctx.stageData.funnels[funnel.name]) || null;
+  const steps = funnel.stages.map((stage, index) => ({ story: W.storyOf(stage), ...stageCard({ stage, index, funnel, data, ctx }) }));
+  const max = Math.max(1, ...steps.map((s) => (s.observations[0] ? s.observations[0].count : 0)));
+  steps.forEach((s) => s.observations[0] && (s.observations[0].bar = Math.max(MIN_BAR_PERCENT, Math.round((100 * s.observations[0].count) / max))));
+  const fed = funnel.feeds && funnels.find((f) => f.name === funnel.feeds.funnel);
+  const names = [...new Set(funnel.stages.flatMap((s) => s.experiences))].filter((n) => named(ctx.ledger, n).length);
+  return {
+    number,
+    title: funnel.title || funnel.name,
+    goal: funnel.goal,
+    main: funnel.main === true,
+    leadsInto: funnel.feeds ? (fed && fed.title) || funnel.feeds.funnel : null,
+    steps,
+    walks: names.map((n) => walkView(n, named(ctx.ledger, n))),
+  };
+}
+
+function approvalRows(ledger, status) {
+  const names = [...new Set(ledger.experiences.filter((e) => e.status === status).map((e) => e.name))];
+  return names.map((name) => {
+    const entries = named(ledger, name);
+    const main = pick(entries, "phone") || entries[0];
+    return { goal: main.goal || name, flagging: failedOf(main) };
+  });
+}
+
+function technicalOf(ledger) {
+  return ledger.experiences.map((e) => ({
+    walk: `${e.name} ${e.size}-${e.theme}`,
+    rows: e.expectations.map((x) => ({ step: x.step, matches: x.matches, today: x.today || "", value: x.value, state: x.state, code: x.open || "" })),
+    error: e.error ? `${e.error.step}: ${e.error.message}` : "",
+  }));
+}
+
+function buildModel({ ledger, stageData, funnels, findings }) {
+  const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
+  const ctx = { ledger, stageData, findings };
+  const sources = Object.values((stageData && stageData.funnels) || {}).flatMap((f) => (f.stages || []).flatMap((s) => (s.observations || []).map((o) => o.source))).filter(Boolean);
+  const labels = Object.fromEntries(ordered.flatMap((f) => f.stages.map((s) => [`${f.name}/${s.id}`, s.label || s.id])));
+  return {
+    run: { id: ledger.run_id, date: ledger.started.slice(0, 10), base: ledger.base, driver: ledger.driver, sizes: SIZES.filter((s) => ledger.experiences.some((e) => e.size === s)) },
+    sources: W.sourceNames(sources),
+    journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
+    findings: findings.map((f) => ({ ...f, stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
+    approving: approvalRows(ledger, "proposed"),
+    saved: approvalRows(ledger, "approved"),
+    technical: technicalOf(ledger),
+  };
+}
+
+module.exports = { buildModel };

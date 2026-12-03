@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinecrest Fiber: My account</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --bg: #ffffff; --text: #14161a; --line: #8a909a; --primary: #0050ff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000000; --text: #ffffff; --line: #7d838d; }
+  }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/24px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  h1 { margin: 0 0 12px; font-size: 24px; line-height: 30px; }
+  h2 { margin: 0 0 12px; font-size: 22px; line-height: 28px; }
+  h3 { margin: 0 0 8px; font-size: 20px; line-height: 26px; }
+  p { margin: 0 0 12px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+
+  .top { border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; text-decoration: none; }
+  .help-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+
+  .offer-strip { margin: 0; padding: 36px 16px; background: #ffd400; color: #000000; font-size: 22px; line-height: 28px; font-weight: 800; text-align: center; }
+
+  .hero { padding: 32px 0 40px; }
+  .orb { width: 96px; height: 96px; margin: 0 0 20px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #8fb0ff, #0050ff 70%); animation: drift 2.4s ease-in-out infinite alternate; }
+  @keyframes drift {
+    from { transform: translateY(0) rotate(0deg) scale(1); }
+    to { transform: translateY(-14px) rotate(12deg) scale(1.06); }
+  }
+  .hero p { max-width: 30em; margin-bottom: 20px; }
+  .ghost { min-height: 44px; padding: 0 20px; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 2px solid var(--line); border-radius: 8px; }
+
+  .plans { padding: 32px 0 40px; }
+  .plan-view { overflow: hidden; touch-action: pan-y; cursor: grab; }
+  .plan-track { display: flex; gap: 12px; transition: transform 0.25s ease; }
+  .plan-card { flex: 0 0 240px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .plan-card p { margin: 0 0 8px; }
+  .plan-card .price { margin: 12px 0 0; font-weight: 700; }
+
+  .night { min-height: 480px; padding: 56px 0; background-color: #0b0d1a; background-image: radial-gradient(ellipse at 50% 0%, #1d2547 0%, #0b0d1a 55%, #05060c 100%); color: #ffffff; }
+  .night ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 24px; }
+  .night strong { display: block; font-size: 20px; line-height: 26px; }
+  .night li p { margin: 4px 0 0; }
+
+  .panel { padding: 32px 0; background: var(--primary); color: #ffffff; }
+  .panel a { color: #ffffff; }
+  .block { padding: 24px 0; border-top: 1px solid rgba(255, 255, 255, 0.6); }
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  input[type=text], input[type=search], textarea { display: block; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; color: #14161a; background: #ffffff; border: 2px solid #ffffff; border-radius: 8px; }
+  textarea { min-height: 96px; }
+  .panel button { min-height: 44px; margin-top: 16px; padding: 0 20px; font: inherit; font-weight: 600; color: #ffffff; background: transparent; border: 2px solid #ffffff; border-radius: 8px; }
+  .msg { min-height: 24px; margin: 12px 0 0; }
+  .msg:empty { display: none; }
+  .row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .row p { margin: 0; }
+  .row button { margin-top: 0; }
+  .switch-row { display: flex; align-items: center; gap: 12px; }
+  .sw { flex: none; position: relative; width: 56px; height: 44px; border-radius: 22px; background: #ffffff; cursor: pointer; }
+  .sw::after { content: ""; position: absolute; top: 6px; left: 18px; width: 32px; height: 32px; border-radius: 50%; background: #0050ff; transition: left 0.15s; }
+  .sw[aria-checked="false"] { background: rgba(255, 255, 255, 0.45); }
+  .sw[aria-checked="false"]::after { left: 6px; background: #ffffff; }
+  .spin { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; border: 2px solid #ffffff; border-top-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  .alert-line { padding: 8px 12px; background: #ffe5e5; color: #7a0010; border-radius: 8px; }
+  .steps { margin: 16px 0 0; padding-left: 24px; }
+  .steps li { margin: 0 0 8px; opacity: 0; animation: rise 400ms ease forwards; }
+  .steps li:nth-child(2) { animation-delay: 300ms; }
+  .steps li:nth-child(3) { animation-delay: 600ms; }
+  .steps li:nth-child(4) { animation-delay: 900ms; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .steps li { opacity: 1; animation: none; }
+  }
+  .glance { width: 340px; margin-top: 8px; border-collapse: collapse; table-layout: fixed; }
+  .glance th, .glance td { padding: 8px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.6); }
+
+  footer { padding: 24px 0 40px; }
+  footer p { margin: 0; }
+
+  .toasts { position: fixed; top: 12px; left: 16px; right: 16px; z-index: 5; display: grid; gap: 8px; pointer-events: none; }
+  .toast { padding: 12px 16px; background: #14161a; color: #ffffff; border: 1px solid #ffffff; border-radius: 8px; }
+  .toast.bad { background: #b00020; }
+
+  .scrim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
+  .sheet { width: 100%; max-width: 360px; padding: 24px; background: #ffffff; color: #14161a; border-radius: 12px; }
+  .sheet button { min-height: 44px; padding: 0 20px; font: inherit; font-weight: 600; color: #ffffff; background: var(--primary); border: 2px solid var(--primary); border-radius: 8px; }
+  .sheet p { margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/">Pinecrest Fiber</a>
+    <a class="help-link" href="#help">Help</a>
+  </div>
+</header>
+<main>
+<p class="offer-strip">Spring offer: your first 3 months of Gigabit are free. Ends April 30.</p>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="orb" aria-hidden="true"></div>
+    <h1>Upgrade to Gigabit and stop waiting on downloads</h1>
+    <p>Try Gigabit free for 30 days. Your current plan stays on until you decide, and there is no contract.</p>
+    <button type="button" id="trial" class="ghost">Start free trial</button>
+  </div>
+</section>
+
+<section class="plans">
+  <div class="wrap">
+    <h2>Plans for your home</h2>
+    <div class="plan-view" id="plan-view">
+      <div class="plan-track" id="plan-track">
+        <article class="plan-card">
+          <h3>Starter</h3>
+          <p>300 Mbps</p>
+          <p>Browsing, video calls, and one or two people online.</p>
+          <p class="price">$49 a month</p>
+        </article>
+        <article class="plan-card">
+          <h3>Family</h3>
+          <p>1 Gbps</p>
+          <p>Streaming on several screens and large game downloads.</p>
+          <p class="price">$69 a month</p>
+        </article>
+        <article class="plan-card">
+          <h3>Gigabit Max</h3>
+          <p>2 Gbps</p>
+          <p>Home offices, cloud backups, and a house full of devices.</p>
+          <p class="price">$89 a month</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="night">
+  <div class="wrap">
+    <h2>Why customers stay</h2>
+    <ul>
+      <li><strong>99.9% uptime</strong><p>Measured across the last 12 months on our own network.</p></li>
+      <li><strong>Installed in 3 days</strong><p>Most upgrades need no visit to your home.</p></li>
+      <li><strong>No data caps</strong><p>Stream and download as much as you like.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="wrap">
+    <h2>Check your address</h2>
+    <p>Gigabit reaches most of Columbus. Enter the address where you want it.</p>
+    <form onsubmit="return false" novalidate>
+      <label for="zip">ZIP code</label>
+      <input id="zip" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" aria-describedby="zip-msg">
+      <p class="msg" id="zip-msg"></p>
+      <label for="city">City</label>
+      <input id="city" type="text" autocomplete="address-level2">
+      <label for="state">State</label>
+      <input id="state" type="text" maxlength="2" autocomplete="address-level1">
+      <button type="button" id="avail">Check availability</button>
+      <p class="msg" id="avail-out"></p>
+    </form>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="wrap">
+    <h2>Your account</h2>
+
+    <div class="block">
+      <h3>Notifications</h3>
+      <div class="switch-row">
+        <div class="sw" id="receipts" role="switch" aria-checked="false" aria-labelledby="receipts-label" tabindex="0"></div>
+        <span id="receipts-label">Email me receipts</span>
+        <span id="receipts-state">Off</span>
+      </div>
+      <button type="button" id="save-prefs">Save changes</button>
+    </div>
+
+    <div class="block">
+      <h3>Payment method</h3>
+      <div class="row" id="card-row">
+        <p>Visa ending 4242, expires 08/28</p>
+        <button type="button" id="remove-card">Remove card</button>
+      </div>
+      <p class="msg" id="card-msg"></p>
+    </div>
+
+    <div class="block">
+      <h3>Invoices</h3>
+      <p>See your last 12 months of bills.</p>
+      <button type="button" id="load-inv">Load invoices</button>
+      <p class="msg" id="inv-out"></p>
+    </div>
+
+    <div class="block" id="help">
+      <h3>Search help</h3>
+      <label for="q">Search help articles</label>
+      <input id="q" type="search" autocomplete="on">
+      <button type="button" id="q-go">Search</button>
+      <p class="msg" id="q-out"></p>
+    </div>
+
+    <div class="block">
+      <h3>Contact support</h3>
+      <label for="msg">Message</label>
+      <textarea id="msg">My router light is red and the internet is down.</textarea>
+      <button type="button" id="send">Send message</button>
+    </div>
+
+    <div class="block">
+      <h3>Service status</h3>
+      <p>Last checked 9:41 AM. All systems normal.</p>
+      <button type="button" id="refresh">Refresh status</button>
+      <p class="msg" id="status-loading" hidden><span class="spin" aria-hidden="true"></span>Loading status…</p>
+      <p class="msg alert-line" id="status-error" role="alert" hidden>Could not refresh. Your status may be out of date.</p>
+    </div>
+
+    <div class="block">
+      <h3>Installation appointment</h3>
+      <div id="appt-1">
+        <p>Your appointment code is <strong>PC-48213</strong>. You will need it on the next screen.</p>
+        <button type="button" id="appt-next">Next</button>
+      </div>
+      <div id="appt-2" hidden>
+        <label for="appt-code">Appointment code</label>
+        <input id="appt-code" type="text" maxlength="8" autocomplete="on">
+        <button type="button" id="appt-find">Find my appointment</button>
+        <p class="msg" id="appt-out"></p>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>Business billing</h3>
+      <p>Add your tax details if you pay for Gigabit on a business account.</p>
+      <label for="trn">Tax registration number</label>
+      <input id="trn" type="text" autocomplete="on">
+    </div>
+
+    <div class="block">
+      <h3>On installation day</h3>
+      <p>Most upgrades take under an hour.</p>
+      <button type="button" id="steps-btn" aria-expanded="false" aria-controls="steps">Show install steps</button>
+      <ol class="steps" id="steps" hidden>
+        <li>We email you a 2 hour arrival window.</li>
+        <li>A technician checks the line outside your home.</li>
+        <li>We swap your router and test the speed.</li>
+        <li>You confirm and the 30 day trial starts.</li>
+      </ol>
+    </div>
+
+    <div class="block">
+      <h3>Your plan at a glance</h3>
+      <table class="glance">
+        <thead><tr><th>Plan</th><th>Speed</th><th>Price</th></tr></thead>
+        <tbody>
+          <tr><td>Starter</td><td>300 Mbps</td><td>$49</td></tr>
+          <tr><td>Family</td><td>1 Gbps</td><td>$69</td></tr>
+          <tr><td>Gigabit Max</td><td>2 Gbps</td><td>$89</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Pinecrest Fiber, 214 Harbor Street, Columbus, OH 43215. Support is open 7 days a week.</p>
+  </div>
+</footer>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="scrim" id="trial-modal" role="dialog" aria-modal="true" aria-labelledby="trial-title" hidden>
+  <div class="sheet">
+    <h2 id="trial-title">Your trial is almost ready</h2>
+    <p>We will set up your Gigabit trial and reserve an installation slot. This takes about a minute.</p>
+    <p><button type="button" id="trial-go">Continue</button></p>
+    <p id="trial-note"></p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+
+    function toast(text, kind, ms) {
+      var el = document.createElement("div");
+      el.className = "toast" + (kind ? " " + kind : "");
+      el.setAttribute("role", kind === "bad" ? "alert" : "status");
+      el.textContent = text;
+      $("toasts").appendChild(el);
+      setTimeout(function () { el.remove(); }, ms);
+    }
+
+    $("trial").addEventListener("click", function () {
+      $("trial-modal").hidden = false;
+      $("trial-go").focus();
+    });
+    $("trial-go").addEventListener("click", function () {
+      $("trial-note").textContent = "Setting up your trial…";
+    });
+    document.addEventListener("keydown", function (event) {
+      if (!$("trial-modal").hidden && event.key === "Tab") {
+        event.preventDefault();
+        $("trial-go").focus();
+      }
+    });
+
+    var view = $("plan-view");
+    var track = $("plan-track");
+    var index = 0;
+    var startX = null;
+    view.addEventListener("pointerdown", function (event) { startX = event.clientX; });
+    view.addEventListener("pointerup", function (event) {
+      if (startX === null) return;
+      var dx = event.clientX - startX;
+      startX = null;
+      if (dx < -40 && index < 2) index += 1;
+      if (dx > 40 && index > 0) index -= 1;
+      track.style.transform = "translateX(" + (-index * 252) + "px)";
+    });
+
+    $("zip").addEventListener("blur", function () {
+      $("zip-msg").textContent = /^\d{5}$/.test(this.value) ? "" : "Enter a 5 digit ZIP code.";
+    });
+    $("avail").addEventListener("click", function () {
+      var zip = $("zip").value;
+      var city = $("city").value;
+      var state = $("state").value;
+      if (!zip) {
+        $("avail-out").textContent = "Enter your ZIP code first.";
+        return;
+      }
+      setTimeout(function () {
+        $("avail-out").textContent = "Good news. Gigabit reaches " + zip + ", " + city + ", " + state + ".";
+      }, 900);
+    });
+
+    var receipts = $("receipts");
+    function flip() {
+      var on = receipts.getAttribute("aria-checked") !== "true";
+      receipts.setAttribute("aria-checked", on ? "true" : "false");
+      $("receipts-state").textContent = on ? "On" : "Off";
+    }
+    receipts.addEventListener("click", flip);
+    receipts.addEventListener("keydown", function (event) {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        flip();
+      }
+    });
+    $("save-prefs").addEventListener("click", function () {
+      toast("Settings saved", "", 1800);
+    });
+
+    $("remove-card").addEventListener("click", function () {
+      $("card-row").remove();
+      $("card-msg").textContent = "Your Visa ending 4242 was removed.";
+    });
+
+    $("load-inv").addEventListener("click", function () {
+      this.hidden = true;
+      fetch("/api/invoices")
+        .then(function (res) {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        })
+        .then(function () {
+          $("inv-out").textContent = "Your invoices are ready.";
+        })
+        .catch(function () {
+          $("inv-out").textContent = "Could not reach the server. Your invoices did not load.";
+        });
+    });
+
+    $("q-go").addEventListener("click", function () {
+      var query = $("q").value.trim();
+      $("q-out").textContent = query ? "No results for \"" + query + "\"." : "Type a word to search.";
+    });
+
+    $("send").addEventListener("click", function () {
+      toast("Message not sent. Please try again later.", "bad", 2200);
+    });
+
+    $("refresh").addEventListener("click", function () {
+      $("status-loading").hidden = false;
+      $("status-error").hidden = false;
+    });
+
+    $("appt-next").addEventListener("click", function () {
+      $("appt-1").hidden = true;
+      $("appt-2").hidden = false;
+    });
+    $("appt-find").addEventListener("click", function () {
+      $("appt-out").textContent = $("appt-code").value.trim().toUpperCase() === "PC-48213" ? "Found. Tuesday, 9:00 to 11:00 AM." : "No appointment found for that code.";
+    });
+
+    $("steps-btn").addEventListener("click", function () {
+      var list = $("steps");
+      list.hidden = !list.hidden;
+      this.setAttribute("aria-expanded", String(!list.hidden));
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "name": "controls",
+  "status": "approved",
+  "goal": "A control that works on the first tap and does nothing on the second",
+  "path": "/controls.html",
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Open details"
+      }
+    },
+    {
+      "id": "s2",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Open details"
+      }
+    }
+  ]
+}

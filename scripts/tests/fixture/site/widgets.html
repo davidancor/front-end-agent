@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab widgets</title>
+</head>
+<body>
+<main>
+<h1>Tab widgets</h1>
+<a href="#">First link</a> <a href="#">Second link</a>
+<x-widget id="w"></x-widget>
+<script>
+  var root = document.getElementById("w").attachShadow({ mode: "open" });
+  root.innerHTML = "<button>s1</button><button>s2</button><button>s3</button>";
+</script>
+<iframe title="Inner" width="300" height="60" srcdoc="&lt;button&gt;i1&lt;/button&gt;&lt;button&gt;i2&lt;/button&gt;"></iframe>
+<iframe id="opaque" title="Opaque" width="300" height="60" sandbox="allow-scripts" srcdoc="&lt;button&gt;o1&lt;/button&gt;&lt;button&gt;o2&lt;/button&gt;&lt;button&gt;o3&lt;/button&gt;"></iframe>
+<a href="#">Third link</a> <a href="#">Fourth link</a>
+</main>
+</body>
+</html>

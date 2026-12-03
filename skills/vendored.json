@@ -1,0 +1,80 @@
+{
+  "create-design-md": {
+    "source": "ibelick/ui-skills",
+    "license": "MIT",
+    "upstream": "adba4fa94a9ca0291811ac26405e8fe15c1a6375743a80971c6f895bb837eeed",
+    "ours": false
+  },
+  "improve-ui": {
+    "source": "ibelick/ui-skills",
+    "license": "MIT",
+    "upstream": "fa2ac808f6d9dab7bb3620880b014d2c18e227e5b006102856038096e573e69a",
+    "ours": true
+  },
+  "better-accessibility": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "59a0d8ad310be843566a18bfd839a38f46335110aa31673c4468c9e0172c5350",
+    "ours": false
+  },
+  "better-colors": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "cde9dd40cb183b383514e1a2c76bf74c9d914f5f6722ee6079d3f9cd121862c1",
+    "ours": false
+  },
+  "better-layout": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "f04c8d870fca110c8003aa8c0c82a7e121642a18443dfb114ee3d774d466c141",
+    "ours": false
+  },
+  "better-typography": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "717f615910470bd2b7c662cce2af2ebd11cd887379a6ea93455c45f3c5ba378d",
+    "ours": false
+  },
+  "better-writing": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "d53163382a058f06e00ac0b36312189108b006aa0b05869c71a70f5c213c44ae",
+    "ours": true
+  },
+  "better-ui": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "2482b7b89d851a3128d36edf5367f3223e113a4ef421b7358c7e6de3f2c83faf",
+    "ours": true
+  },
+  "break": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "4b8a1d6b60c2d522432765ab90e9b794fa36dc54f08d1a734c5cb2a1baa69ff1",
+    "ours": true
+  },
+  "explain-interface": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "cff58fca5a8f29cefc05bf9f97c1f88f3cf9345ee520a2da4db803c50848c5fb",
+    "ours": true
+  },
+  "variant": {
+    "source": "jakubkrehel/skills",
+    "license": "MIT",
+    "upstream": "0cb89389c0423ff46e8a5a07bda894b43619366210fa3bc98beb39908cbc1635",
+    "ours": true
+  },
+  "make-interfaces-feel-better": {
+    "source": "jakubkrehel/make-interfaces-feel-better",
+    "license": "MIT",
+    "upstream": "c1d508fa7bef8e47ee682b4f214c7a4ed1416b91d05a97285e555bad1c41a23e",
+    "ours": false
+  },
+  "shadcn": {
+    "source": "shadcn-ui/ui",
+    "license": "MIT",
+    "upstream": "deba6c5152d9835892fa7dffeb1fedbb689ddac7e59e14e57ec5eaf9463309e4",
+    "ours": false
+  }
+}

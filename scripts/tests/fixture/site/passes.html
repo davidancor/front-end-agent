@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page passes, one defect each</title>
+<style>
+  body { margin: 0; padding: 0 8px; font: 16px/1.4 Arial, sans-serif; color: #111; background: #fff; }
+  h1 { font-size: 24px; margin: 8px 0; }
+  /* Zoom: a row that needs 360 px. It fits 375 and 640 px and overflows 320 px. */
+  .row { min-width: 360px; box-sizing: border-box; margin: 8px 0; }
+  #far { margin-left: 290px; }
+  /* Zoom: two buttons that overlap at 340 px and narrower. */
+  @media (max-width: 340px) { #b2 { margin-left: -30px; } }
+  /* Zoom: one line of text in a box one line tall. At 340 px and narrower the box is 120 px wide. */
+  .clip { height: 1.4em; overflow: hidden; margin: 8px 0; }
+  @media (max-width: 340px) { .clip { width: 120px; } }
+  /* Forced colors: a link with a fill and no border has no boundary once the fill is forced to the page color. */
+  .btn { display: inline-block; background: #0a5; color: #fff; padding: 16px 32px; font-size: 18px; text-decoration: none; border: 0; transition: transform 0.2s; }
+  /* Forced colors: an icon drawn as a mask over a fill takes the page color and disappears. */
+  .icon { display: inline-block; width: 24px; height: 24px; vertical-align: middle; background: #0a5; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E") center / contain no-repeat; }
+  /* Reduced motion: this loop never checks the preference. */
+  .spinner { width: 20px; height: 20px; margin: 8px 0; background: #08f; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* Blur: a loud band that outranks the button. */
+  .loud { margin: 12px -8px; height: 220px; background: #c8102e; color: #fff; font-size: 20px; padding: 8px; box-sizing: border-box; }
+  /* Forced colors: a switch built from a div, drawn with a fill and no border, two screens down. */
+  .below { margin-top: 1800px; }
+  .sw { display: inline-block; width: 56px; height: 32px; border-radius: 16px; background: #0a5; border: 0; vertical-align: middle; }
+  /* Page tokens: one :root variable, and two headings below the first screen that step 1.1 times from the level above. */
+  :root { --primary: #00aa55; }
+  h2 { font-size: 22px; margin: 8px 0; }
+  h3 { font-size: 20px; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Passes fixture</h1>
+<div class="row"><button id="far">Go far</button></div>
+<div class="pair"><button id="b1">Left</button><button id="b2">Right two</button></div>
+<p id="clip" class="clip">Fits on one line until narrow.</p>
+<p><a id="cta" class="btn" href="#">Get started</a> <span class="icon" role="img" aria-label="info"></span></p>
+<div class="spinner" aria-hidden="true"></div>
+<div class="loud">Sale</div>
+<p class="below"><span class="sw" id="sw" role="switch" aria-checked="true" aria-labelledby="sw-label" tabindex="0"></span> <span id="sw-label">Email me receipts</span></p>
+<h2>Plans</h2>
+<h3>Starter</h3>
+</body>
+</html>

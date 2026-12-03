@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "bad-schema",
+  "status": "approved",
+  "goal": "An expect step with no matches",
+  "path": "/",
+  "read": {
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "expect",
+      "read": "result"
+    }
+  ]
+}

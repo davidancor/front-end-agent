@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "tab-widgets",
+  "status": "approved",
+  "goal": "The tab order reaches shadow DOM and iframe controls",
+  "path": "/widgets.html",
+  "read": {
+    "title": {
+      "css": "h1",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "wait",
+      "ms": 1
+    }
+  ]
+}

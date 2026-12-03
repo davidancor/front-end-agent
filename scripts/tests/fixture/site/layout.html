@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/18px sans-serif; }
+  button { font: inherit; line-height: 18px; appearance: none; }
+  h2 { margin: 4px 8px; font: 16px/20px sans-serif; }
+  #tight, #fixed { display: block; width: 180px; margin: 4px 8px; border: 1px solid #111; background: #fff; text-align: left; }
+  #tight { padding: 0; }
+  #fixed { height: 54px; padding: 12px; line-height: 14px; }
+  #lone, #uneven, #clean-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 340px; margin: 4px 8px; align-items: start; }
+  #lone > div, #uneven > div, #clean-row > div { border: 1px solid #111; padding: 12px; background: #fff; }
+  #widths, #clean-card { width: 340px; margin: 4px 8px; padding: 12px; border: 1px solid #111; background: #fafafa; }
+  #narrow { display: block; width: 160px; margin-top: 8px; padding: 12px; border: 1px solid #111; background: #fff; }
+  #wide, #clean-save, #clean-send, #off-wide { display: block; width: 100%; padding: 12px; border: 1px solid #111; background: #fff; }
+  #wide, #clean-send, #off-wide { margin-top: 8px; }
+  #logo { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; text-decoration: none; color: inherit; }
+  #hairline { height: 4px; background: #111; }
+  #tall-bar { position: sticky; top: 0; padding: 8px; background: #143028; color: #fff; }
+  #tall-bar p { width: 80px; margin: 0; font: 12px/14px sans-serif; }
+  #off-screen { margin-top: 1600px; }
+  #off-widths { width: 340px; margin: 4px 8px; padding: 12px; border: 1px solid #111; background: #fafafa; }
+  #off-narrow { display: block; width: 160px; margin-top: 8px; padding: 12px; border: 1px solid #111; background: #fff; }
+</style>
+</head>
+<body>
+<header id="site-header" style="position:sticky;top:0;z-index:5;display:block;height:32px;margin:0;background:#b42814;color:#fff;font:14px/32px sans-serif;">Menu</header>
+<main>
+<div id="hairline" role="progressbar"></div>
+<a id="logo" href="/">Acme Example</a>
+<div id="tall-bar"><p>Started label wraps onto line two</p></div>
+<button id="tight" type="button">Touching edge</button>
+<button id="fixed" type="button">Wraps inside<br>this fixed box</button>
+<div id="lone">
+  <div>Left tile</div>
+  <div>Right tile</div>
+  <div>Lone tile</div>
+</div>
+<div id="uneven">
+  <div>Even</div>
+  <div>A year or<br>more ago</div>
+</div>
+<h2 id="orphan">Standard shipping can take up to<br>14 days</h2>
+<div id="widths">
+  <button id="narrow" type="button">Add a floor lamp</button>
+  <button id="wide" type="button">View a shipping quote</button>
+</div>
+<h2 id="clean-heading">Clean heading stays put</h2>
+<div id="clean-row">
+  <div>Clean left</div>
+  <div>Clean right</div>
+</div>
+<div id="clean-card">
+  <button id="clean-save" type="button">Clean save</button>
+  <button id="clean-send" type="button">Clean send</button>
+</div>
+<div id="off-screen">
+<h2 id="off-orphan">The compact lamp usually ships in<br>3 weeks</h2>
+<div id="off-widths">
+  <button id="off-narrow" type="button">Add a desk light</button>
+  <button id="off-wide" type="button">View a shipping quote</button>
+</div>
+</div>
+<div id="rule-card" style="width:340px;margin:4px 8px;padding:12px;border:1px solid #111;background:#fafafa;">
+  <button id="rule-wide" type="button" style="display:block;width:100%;padding:12px;border:1px solid #111;background:#fff;">Shipping quote</button>
+  <div id="rule-split" style="margin-top:8px;padding-top:8px;border-top:1px solid #111;background:transparent;">
+    <button id="rule-narrow" type="button" style="display:block;width:160px;padding:12px;border:1px solid #111;background:#fff;">Compare sizes</button>
+  </div>
+</div>
+<div id="even-card" style="width:340px;margin:4px 8px;padding:12px;border:1px solid #111;background:#fafafa;">
+  <button id="even-a" type="button" style="display:block;width:100%;padding:12px;border:1px solid #111;background:#fff;">Even save</button>
+  <div id="even-split" style="margin-top:8px;padding-top:8px;border-top:1px solid #111;background:transparent;">
+    <button id="even-b" type="button" style="display:block;width:100%;padding:12px;border:1px solid #111;background:#fff;">Even send</button>
+  </div>
+</div>
+</main>
+</body>
+</html>

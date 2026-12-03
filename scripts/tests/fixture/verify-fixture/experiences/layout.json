@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "layout",
+  "status": "approved",
+  "goal": "A page shows one of each layout defect and one clean control",
+  "path": "/layout.html",
+  "steps": [{ "id": "s1", "do": "wait", "ms": 0 }]
+}

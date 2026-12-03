@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acme Example | The customer journey</title>
+<style>
+body{background:#14161c;color:#e8e8e8;font:16px/1.5 -apple-system,Inter,sans-serif;margin:0;padding:28px 36px;max-width:1500px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:22px;margin:44px 0 6px;border-top:1px solid #333a47;padding-top:22px}h3{font-size:17px;margin:26px 0 8px}h4{font-size:15px;margin:16px 0 4px}
+.sub{color:#a3a9b5;font-size:14px}.lead{font-size:19px;margin:14px 0 0;max-width:60ch}
+.cust{display:grid;grid-template-columns:1fr 1fr;gap:18px;border:1px solid #333a47;padding:16px 18px;margin-top:14px}
+.cust ul{margin:6px 0 0;padding-left:18px}.cust li{margin:2px 0}.cust pre{grid-column:1 / -1;white-space:pre-wrap;margin:0;font:inherit}
+.strip{display:flex;gap:0;align-items:stretch;margin-top:14px;overflow-x:auto}
+.stage{box-sizing:border-box;flex:1 1 0;min-width:170px;border:1px solid #333a47;padding:12px 12px 10px;background:#191c23}
+.arrow{box-sizing:border-box;flex:0 0 96px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#a3a9b5;font-size:12.5px;padding:0 6px}
+.arrow b{font-size:19px;color:#e8e8e8;display:block}.arrow .ar{font-size:26px;line-height:1;color:#6b7383}
+.n{font-size:30px;font-weight:650;line-height:1.1}.n small{font-size:15px;font-weight:400;color:#a3a9b5}
+.bar{height:8px;background:#2a2f3a;margin:8px 0 10px}.bar i{display:block;height:8px;background:#7fb3ff}
+.k{color:#a3a9b5;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
+.stage ul{margin:4px 0 0;padding-left:18px;font-size:14.5px}.bad{color:#ffb4a8}.good{color:#9be3b0}.muted{color:#a3a9b5}
+.film{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;margin-top:8px}
+.shot{flex:0 0 250px}.shot img{width:250px;display:block;border:1px solid #333a47}.shot p{font-size:14px;margin:6px 0 0}
+.shot b{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background:#2a2f3a;margin-right:6px;font-size:13px}
+.wide{flex-basis:420px}.wide img{width:420px}
+table{border-collapse:collapse;margin-top:8px;font-size:15px}td,th{border:1px solid #333a47;padding:6px 10px;text-align:left;vertical-align:top}th{background:#1f232c}
+td ul{margin:0;padding-left:18px}
+details{margin-top:10px}summary{cursor:pointer;color:#7fb3ff}
+.walk{margin-top:18px;border:1px solid #333a47;padding:14px 16px}
+</style>
+</head>
+<body>
+<h1>Acme Example | The customer journey</h1>
+<div class='sub'>Walked on a phone and on a desktop, 2026-01-08. Visitor numbers from an exported file.</div>
+<p class='lead'><b>84 visits reached the catalog. 21 reached the shipping estimate.</b> All counts in this example are synthetic.</p>
+<div class='cust'><div><div class='k' style='margin-top:0'>The customer, from your brand files</div><p style='margin:6px 0 0'><b>Desk lamp shoppers.</b> They compare products for a home office.</p><p class='sub' style='margin:8px 0 0'>Source: Fictional product example</p></div><div><div class='k' style='margin-top:0'>What hurts him</div><ul><li>Shipping costs are hard to find.</li></ul></div></div>
+<h2>Journey 1 (the main one): Getting a shipping estimate</h2>
+<div class='sub'>See the delivered price for a desk lamp.</div>
+<div class='strip'><div class='stage'><div class='k' style='margin-top:0'>Step 1</div><div style='font-weight:600'>Opens the lamp catalog</div><div class='k'>What he wants</div><div>Find a lamp that fits the desk.</div><div class='n'>84 <small>visits</small></div><div class='bar'><i style='width:100%'></i></div><div class='sub'>2026-01-01 to 2026-01-07</div><div class='k'>What it costs him</div><div>On a phone: 0 taps, 0 keystrokes, no scrolling.</div><div class='sub'>On a desktop: 0 clicks, 0 keystrokes, no scrolling.</div></div>
+<div class='arrow'><div class='ar'>&rarr;</div><b>50% left</b></div>
+<div class='stage'><div class='k' style='margin-top:0'>Step 2</div><div style='font-weight:600'>Views a lamp</div><div class='k'>What he wants</div><div>Check the size before buying.</div><div class='n'>42 <small>visits</small></div><div class='bar'><i style='width:50%'></i></div><div class='sub'>2026-01-01 to 2026-01-07</div><div class='k'>What it costs him</div><div>On a phone: 1 tap, 0 keystrokes, no scrolling.</div><div class='sub'>On a desktop: 1 click, 0 keystrokes, no scrolling.</div></div>
+<div class='arrow'><div class='ar'>&rarr;</div><b>50% left</b></div>
+<div class='stage'><div class='k' style='margin-top:0'>Step 3</div><div style='font-weight:600'>Gets a shipping estimate</div><div class='k'>What he wants</div><div>Check the total before ordering.</div><div class='n'>21 <small>visits</small></div><div class='bar'><i style='width:25%'></i></div><div class='sub'>2026-01-01 to 2026-01-07, small sample</div><div class='k'>What it costs him</div><div>On a phone: 1 tap, 5 keystrokes, no scrolling.</div><div class='sub'>On a desktop: 1 click, 5 keystrokes, no scrolling.</div></div></div>
+<div class='walk'><h3 style='margin-top:0'>Walk: Find a lamp that fits the desk.</h3><div class='sub'>On a phone. 0 taps, 0 keystrokes, no scrolling.</div><div class='film'></div></div>
+<div class='walk'><h3 style='margin-top:0'>Walk: Check the size before buying.</h3><div class='sub'>On a phone. 1 tap, 0 keystrokes, no scrolling.</div><div class='film'></div></div>
+<div class='walk'><h3 style='margin-top:0'>Walk: Check the total before ordering.</h3><div class='sub'>On a phone. 1 tap, 5 keystrokes, no scrolling.</div><div class='film'></div></div>
+<h2>Window by window</h2>
+<p class='sub'>Every screen a visitor sees, in order. Our walks on the left, the rivals at the same step beside them.</p>
+<table>
+<thead><tr><th>Step</th><th>Ours</th><th>Rivals</th><th>What to change</th></tr></thead>
+<tbody>
+
+</tbody>
+</table>
+<h2>What you are approving</h2>
+<p>If you say yes, the robot keeps these 3 walks and repeats them on every review.</p>
+<table>
+<thead><tr><th></th><th>The walk</th><th>It will keep flagging, until fixed</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Find a lamp that fits the desk.</td><td>Nothing. All of it works today.</td></tr>
+<tr><td>2</td><td>Check the size before buying.</td><td>Nothing. All of it works today.</td></tr>
+<tr><td>3</td><td>Check the total before ordering.</td><td>Nothing. All of it works today.</td></tr>
+</tbody>
+</table>
+<h2>Saved walks</h2>
+<p>No saved walks in this run.</p>
+<details><summary>Technical record</summary><p class='sub'>Run synthetic-example. Base https://acme.example. Browser tool: Chromium , from the synthetic fixture, 1 launch.</p><h4>catalog phone-dark</h4><h4>catalog desktop-dark</h4><h4>product phone-dark</h4><h4>product desktop-dark</h4><h4>estimate phone-dark</h4><h4>estimate desktop-dark</h4></details>
+</body>
+</html>

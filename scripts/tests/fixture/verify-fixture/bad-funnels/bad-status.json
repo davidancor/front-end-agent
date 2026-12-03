@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "bad-status",
+  "status": "draft",
+  "goal": "A funnel whose status is neither proposed nor approved",
+  "surface": "website",
+  "stages": [
+    {
+      "id": "arrive",
+      "paths": [
+        "/"
+      ],
+      "experiences": [
+        "empty-weight"
+      ]
+    }
+  ]
+}

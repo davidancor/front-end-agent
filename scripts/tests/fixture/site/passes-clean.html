@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page passes, clean</title>
+<style>
+  body { margin: 0; padding: 0 8px; font: 16px/1.4 Arial, sans-serif; color: #111; background: #fff; }
+  h1 { font-size: 24px; margin: 8px 0; }
+  .row { margin: 8px 0; }
+  #far { margin-left: 0; }
+  .clip { margin: 8px 0; }
+  /* A transparent border turns into a visible one when forced colors are on. */
+  .btn { display: inline-block; background: #0a5; color: #fff; padding: 16px 32px; font-size: 18px; text-decoration: none; border: 2px solid transparent; transition: transform 0.2s; }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+  /* An inline svg that fills with currentColor takes the text color in forced colors. */
+  .icon { vertical-align: middle; }
+  .spinner { width: 20px; height: 20px; margin: 8px 0; background: #08f; }
+  @media (prefers-reduced-motion: no-preference) { .spinner { animation: spin 1s linear infinite; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spacer { height: 220px; }
+  .below { margin-top: 1800px; }
+  .sw { display: inline-block; width: 56px; height: 32px; border-radius: 16px; background: #0a5; border: 2px solid transparent; vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>Passes fixture, clean</h1>
+<div class="row"><button id="far">Go far</button></div>
+<div class="pair"><button id="b1">Left</button><button id="b2">Right two</button></div>
+<p id="clip" class="clip">Fits on one line until narrow.</p>
+<p><a id="cta" class="btn" href="#">Get started</a> <svg class="icon" width="24" height="24" viewBox="0 0 24 24" role="img" aria-label="info"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg></p>
+<div class="spinner" aria-hidden="true"></div>
+<div class="spacer"></div>
+<p class="below"><span class="sw" id="sw" role="switch" aria-checked="true" aria-labelledby="sw-label" tabindex="0"></span> <span id="sw-label">Email me receipts</span></p>
+</body>
+</html>

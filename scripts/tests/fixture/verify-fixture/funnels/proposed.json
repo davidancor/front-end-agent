@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "name": "proposed-funnel",
+  "status": "proposed",
+  "goal": "A visitor clears the weight field and learns what to type",
+  "surface": "website",
+  "stages": [
+    {
+      "id": "arrive",
+      "paths": [
+        "/"
+      ],
+      "event": "page_view",
+      "experiences": [
+        "empty-weight"
+      ]
+    },
+    {
+      "id": "submit",
+      "paths": [
+        "/"
+      ],
+      "event": "lead_submit",
+      "experiences": []
+    }
+  ],
+  "feeds": {
+    "funnel": "fixture",
+    "stage": "enter"
+  }
+}

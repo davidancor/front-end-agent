@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Handoff: the evidence one review gives the cro plugin",
+  "description": "Written by improve-ui at step 10 into <run-dir>/handoff.json. Closed on purpose: a note for the reader belongs in findings or stage-data, not here. scripts/check-handoff.js also checks that every file named here exists inside run_dir.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "brand",
+    "brand_pack",
+    "funnel",
+    "funnel_file",
+    "stage",
+    "run_dir",
+    "stage_data",
+    "ledgers",
+    "windows",
+    "findings",
+    "picked"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "brand": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "brand_pack": {
+      "$ref": "#/definitions/absolute_path",
+      "description": "The brand pack file the brand skill resolved."
+    },
+    "funnel": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "The funnel's name, the key in stage-data.json funnels."
+    },
+    "funnel_file": {
+      "$ref": "#/definitions/absolute_path",
+      "description": "The funnel file. It lives outside run_dir, so the path is absolute."
+    },
+    "stage": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "The stage id the review chose."
+    },
+    "run_dir": {
+      "$ref": "#/definitions/absolute_path",
+      "description": "The folder that holds this file."
+    },
+    "stage_data": {
+      "$ref": "#/definitions/run_path"
+    },
+    "ledgers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/run_path"
+      },
+      "description": "Our ledger first, then each rival ledger."
+    },
+    "windows": {
+      "$ref": "#/definitions/run_path"
+    },
+    "findings": {
+      "$ref": "#/definitions/run_path"
+    },
+    "picked": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^F[1-9][0-9]*$"
+      },
+      "description": "The codes the user chose to fix. Empty when none was chosen."
+    }
+  },
+  "definitions": {
+    "absolute_path": {
+      "type": "string",
+      "pattern": "^(/|[A-Za-z]:[\\\\/]).+"
+    },
+    "run_path": {
+      "type": "string",
+      "pattern": "^(?![/\\\\]|[A-Za-z]:)(?!(.*[/\\\\])?\\.\\.([/\\\\]|$)).+$",
+      "description": "Relative to run_dir. No leading slash and no .. part."
+    }
+  }
+}

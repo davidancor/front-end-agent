@@ -1,0 +1,81 @@
+{
+  "funnels": {
+    "fixture": {
+      "stages": [
+        {
+          "id": "arrive",
+          "observations": [
+            {
+              "source": "ga4",
+              "unit": "sessions",
+              "count": 64,
+              "period": {
+                "start": "2026-01-01",
+                "end": "2026-01-07"
+              },
+              "by_device": {
+                "phone": 37,
+                "desktop": 25,
+                "tablet": 2
+              },
+              "note": ""
+            }
+          ],
+          "errors": [],
+          "recordings": []
+        },
+        {
+          "id": "enter",
+          "observations": [
+            {
+              "source": "ga4",
+              "unit": "events",
+              "count": 9,
+              "period": {
+                "start": "2026-01-03",
+                "end": "2026-01-07"
+              },
+              "note": "small sample"
+            }
+          ],
+          "errors": [],
+          "recordings": []
+        }
+      ],
+      "drop_off": [
+        {
+          "from": "arrive",
+          "to": "enter",
+          "value": null,
+          "why": "One number counts visits and the other counts form starts."
+        }
+      ]
+    },
+    "proposed-funnel": {
+      "stages": [
+        {
+          "id": "arrive",
+          "observations": [
+            {
+              "source": "clarity",
+              "unit": "sessions",
+              "count": 12,
+              "period": "3 days",
+              "note": "small sample"
+            }
+          ],
+          "errors": [],
+          "recordings": []
+        }
+      ],
+      "drop_off": [
+        {
+          "from": "arrive",
+          "to": "submit",
+          "value": 0.5,
+          "why": "4 form starts and 2 submits."
+        }
+      ]
+    }
+  }
+}

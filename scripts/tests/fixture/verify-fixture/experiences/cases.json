@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "name": "cases",
+  "status": "approved",
+  "goal": "The five standard inputs on the weight field",
+  "path": "/",
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    },
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "cases",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      },
+      "min": 90,
+      "max": 700
+    }
+  ]
+}

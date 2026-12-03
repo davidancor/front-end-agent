@@ -1,0 +1,351 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Stage data: the visitor numbers of one run, per funnel and per stage",
+  "description": "Shape from skills/funnels/sources/README.md, section The file, and the source files beside it. The small-sample rule needs a number, so it lives in lib/contracts.js and not here.",
+  "type": "object",
+  "required": [
+    "funnels"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "doors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/door"
+      },
+      "description": "The site's landing pages, ranked by sessions, from the GA4 file."
+    },
+    "funnels": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/funnel"
+      },
+      "description": "One entry per funnel, keyed by the funnel's name. A funnel with no entry shows no visitor data."
+    },
+    "context": {
+      "$ref": "#/definitions/context"
+    }
+  },
+  "definitions": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "period": {
+      "anyOf": [
+        {
+          "type": "null",
+          "description": "The source gave no dates. The note says period unknown."
+        },
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A span in words, such as 3 days, when the tool returned no dates."
+        },
+        {
+          "type": "object",
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "$ref": "#/definitions/date"
+            },
+            "end": {
+              "$ref": "#/definitions/date"
+            }
+          }
+        }
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "door": {
+      "type": "object",
+      "required": [
+        "path",
+        "sessions",
+        "users"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "users": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "period": {
+          "$ref": "#/definitions/period"
+        },
+        "suspect": {
+          "type": "boolean",
+          "description": "More than 3 sessions per user. It ranks last until someone checks it."
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "source",
+        "unit",
+        "count",
+        "period"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "ga4, clarity, gsc, or file:<file name>. Not an enum, since a source with no adapter yet is written first."
+        },
+        "unit": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The literal unit the tool returned. Never converted into another."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "of": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The total the count is part of, for a Clarity count such as sessions with dead clicks."
+        },
+        "period": {
+          "$ref": "#/definitions/period"
+        },
+        "by_device": {
+          "$ref": "#/definitions/counts"
+        },
+        "by_path": {
+          "$ref": "#/definitions/counts"
+        },
+        "raw": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The saved answer in the run folder, so the number traces to a file."
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "title",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "users": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_seen": {
+          "$ref": "#/definitions/date"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "recording": {
+      "type": "object",
+      "required": [
+        "id",
+        "stage"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "description": "Open on purpose: clarity.md asks for one line on what the visitor did and names no key for it."
+    },
+    "stage": {
+      "type": "object",
+      "required": [
+        "id",
+        "observations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/observation"
+          },
+          "description": "Empty for a stage with no data. Never filled with an estimate."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/error"
+          }
+        },
+        "recordings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/recording"
+          }
+        }
+      }
+    },
+    "drop_off": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "value",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The share lost, 0 to 1, only when both numbers share a source, a unit, and dates. Else null."
+        },
+        "why": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "funnel": {
+      "type": "object",
+      "required": [
+        "stages",
+        "drop_off"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/stage"
+          }
+        },
+        "drop_off": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/drop_off"
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": [
+        "scope",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "description": "What the numbers do and do not cover, for a run whose stage has no matched observations.",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "selection": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Who chose the pages or problems the run covers."
+        },
+        "observed": {
+          "type": "object",
+          "required": [
+            "source",
+            "unit",
+            "period"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "unit": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "period": {
+              "$ref": "#/definitions/period"
+            },
+            "raw": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "An event name and its count, such as page_view: 1."
+          }
+        },
+        "limits": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "What the data cannot say."
+        }
+      }
+    }
+  }
+}

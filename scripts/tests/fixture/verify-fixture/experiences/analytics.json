@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "analytics",
+  "status": "approved",
+  "goal": "The tag manager script never completes",
+  "path": "/",
+  "read": {
+    "gtm": {
+      "css": "#gtm-status",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "expect",
+      "read": "gtm",
+      "matches": "^blocked$"
+    }
+  ]
+}

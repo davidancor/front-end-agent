@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "ux-rules-clean",
+  "status": "approved",
+  "goal": "The same page with every UX violation removed",
+  "path": "/ux-rules-clean.html",
+  "steps": [{ "id": "s1", "do": "wait", "ms": 0 }]
+}

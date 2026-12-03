@@ -1,0 +1,102 @@
+// Turns the journey model into one self-contained html page: no scripts, no external requests.
+// Every word outside the technical record is plain. The ids, patterns, and states stay in that record.
+const STYLE = require("./map-style");
+const { esc, table, lines, list } = require("./html");
+const { joinWords, plural } = require("./journey-words");
+const { stripHtml } = require("./map-cards");
+const { walkHtml } = require("./map-walks");
+const { windowsHtml } = require("./map-windows");
+
+const TOP_FINDINGS = 5;
+const BOLD_SENTENCES = 2;
+
+function contextHtml({ run, sources }) {
+  const where = joinWords(run.sizes.map((s) => `on a ${s}`));
+  const data = sources ? ` Visitor numbers from ${sources}.` : "";
+  return `<div class='sub'>Walked ${esc(where)}, ${esc(run.date)}.${esc(data)}</div>`;
+}
+
+// The first two sentences carry the finding and its numbers, so they are bold.
+function headlineHtml(text) {
+  if (!text) return "";
+  const parts = text.split(/(?<=[.!?])\s+/);
+  const bold = parts.slice(0, BOLD_SENTENCES).join(" ");
+  const rest = parts.slice(BOLD_SENTENCES).join(" ");
+  return `<p class='lead'><b>${esc(bold)}</b>${rest ? ` ${esc(rest)}` : ""}</p>`;
+}
+
+function topFindingsHtml(findings) {
+  const rows = findings.slice(0, TOP_FINDINGS).map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), esc(f.fix)]);
+  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Fix"], rows)}\n<p>Answer with the codes to fix.</p>`;
+}
+
+function customerHtml(customer) {
+  if (!customer) return "";
+  const head = "<div class='k' style='margin-top:0'>The customer, from your brand files</div>";
+  if (typeof customer === "string") return `<div class='cust'><div>${head}</div><pre>${esc(customer)}</pre></div>`;
+  const who = customer.who ? `<b>${esc(customer.who.replace(/\.$/, ""))}.</b> ` : "";
+  const source = customer.source ? `<p class='sub' style='margin:8px 0 0'>Source: ${esc(customer.source)}</p>` : "";
+  const hurts = (customer.hurts || []).length ? `<div><div class='k' style='margin-top:0'>What hurts him</div>${list(customer.hurts)}</div>` : "";
+  return `<div class='cust'><div>${head}<p style='margin:6px 0 0'>${who}${esc(customer.about || "")}</p>${source}</div>${hurts}</div>`;
+}
+
+function journeyHtml(j) {
+  const goal = /[.!?]$/.test(j.goal) ? j.goal : `${j.goal}.`;
+  const leads = j.leadsInto ? ` It leads into the journey "${j.leadsInto}".` : "";
+  return [
+    `<h2>Journey ${j.number}${j.main ? " (the main one)" : ""}: ${esc(j.title)}</h2>`,
+    `<div class='sub'>${esc(goal + leads)}</div>`,
+    stripHtml(j.steps),
+    ...j.walks.map(walkHtml),
+  ].join("\n");
+}
+
+function approvalTable(rows) {
+  const cells = rows.map((r, i) => [String(i + 1), esc(r.goal), r.flagging.length ? lines(r.flagging.map((p) => (p.code ? `${p.text} (${p.code})` : p.text))) : "Nothing. All of it works today."]);
+  return table(["", "The walk", "It will keep flagging, until fixed"], cells);
+}
+
+function approvingHtml(rows) {
+  const intro = `If you say yes, the robot keeps ${rows.length === 1 ? "this walk" : `these ${plural(rows.length, "walk")}`} and repeats ${rows.length === 1 ? "it" : "them"} on every review.`;
+  return `<h2>What you are approving</h2>\n${rows.length ? `<p>${intro}</p>\n${approvalTable(rows)}` : "<p>Nothing new is proposed in this run.</p>"}`;
+}
+
+function savedHtml(rows) {
+  return `<h2>Saved walks</h2>\n${rows.length ? approvalTable(rows) : "<p>No saved walks in this run.</p>"}`;
+}
+
+function allFindingsHtml(findings) {
+  const rows = findings.map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), esc(f.fix), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
+  return `<h2>Every problem found</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Evidence", "Fix", "Who it touches", "Effort", "Skill"], rows)}`;
+}
+
+function technicalHtml({ run, technical }) {
+  const d = run.driver || {};
+  const reason = d.fallback_reason ? ` The project tool failed: ${d.fallback_reason}` : "";
+  const head = `<p class='sub'>Run ${esc(run.id)}. Base ${esc(run.base)}. Browser tool: ${esc(d.tool)} ${esc(d.version)}, from the ${esc(d.from)}, ${plural(d.launches ?? 1, "launch")}.${esc(reason)}</p>`;
+  const walks = technical.map((t) => {
+    const rows = t.rows.map((r) => [esc(r.step), esc(r.matches), esc(r.today), esc(r.value), esc(r.state), esc(r.code)]);
+    const grid = rows.length ? table(["Step", "Pattern", "Today pattern", "Value seen", "State", "Code"], rows) : "";
+    return `<h4>${esc(t.walk)}</h4>${t.error ? `<p class='sub'>Stopped at ${esc(t.error)}</p>` : ""}${grid}`;
+  });
+  return `<details><summary>Technical record</summary>${head}${walks.join("")}</details>`;
+}
+
+function renderPage({ model, windows, title, customer, headline, withFindings }) {
+  const parts = [
+    `<h1>${esc(title)}</h1>`,
+    contextHtml(model),
+    headlineHtml(headline),
+    withFindings ? topFindingsHtml(model.findings) : "",
+    customerHtml(customer),
+    ...model.journeys.map(journeyHtml),
+    windowsHtml(windows),
+    approvingHtml(model.approving),
+    savedHtml(model.saved),
+    withFindings ? allFindingsHtml(model.findings) : "",
+    technicalHtml(model),
+  ];
+  return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${esc(title)}</title>\n<style>${STYLE}</style>\n</head>\n<body>\n${parts.filter(Boolean).join("\n")}\n</body>\n</html>\n`;
+}
+
+module.exports = { renderPage };

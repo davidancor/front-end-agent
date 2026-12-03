@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "name": "flags",
+  "status": "approved",
+  "goal": "Steps that raise the zoom, autocomplete, default, and keyboard flags",
+  "path": "/",
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "clear",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      }
+    },
+    {
+      "id": "s2",
+      "do": "type",
+      "on": {
+        "role": "textbox",
+        "name": "Email"
+      },
+      "text": "12345"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "passes-clean",
+  "status": "approved",
+  "goal": "The same page with every page-pass defect removed",
+  "path": "/passes-clean.html",
+  "steps": [{ "id": "s1", "do": "wait", "ms": 0 }]
+}

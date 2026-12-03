@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "proposed-drift",
+  "status": "proposed",
+  "goal": "The same drift in a proposed file, which must not fail the run",
+  "path": "/",
+  "read": {
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "expect",
+      "read": "result",
+      "matches": "999",
+      "today": "^000$"
+    }
+  ]
+}

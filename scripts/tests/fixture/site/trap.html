@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus trap</title>
+</head>
+<body>
+<main>
+<h1>Focus trap</h1>
+<a href="#">One</a> <a href="#">Two</a> <a href="#">Three</a> <a href="#">Four</a>
+<div id="dialog" role="dialog" aria-label="Consent">
+  <button id="accept">Accept</button>
+  <button id="decline">Decline</button>
+</div>
+<script>
+  var buttons = [document.getElementById("accept"), document.getElementById("decline")];
+  buttons[0].focus();
+  document.getElementById("dialog").addEventListener("keydown", function (e) {
+    if (e.key !== "Tab") return;
+    e.preventDefault();
+    buttons[(buttons.indexOf(document.activeElement) + 1) % 2].focus();
+  });
+</script>
+</main>
+</body>
+</html>

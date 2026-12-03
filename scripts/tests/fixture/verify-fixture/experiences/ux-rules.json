@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "name": "ux-rules",
+  "status": "approved",
+  "goal": "A page shows one violation for each UX rule",
+  "path": "/ux-rules.html",
+  "steps": [
+    { "id": "s1", "do": "click", "on": { "role": "button", "name": "Pulse" } },
+    { "id": "s2", "do": "click", "on": { "role": "button", "name": "Get started" } },
+    { "id": "s3", "do": "click", "on": { "role": "button", "name": "Show total" } },
+    { "id": "s4", "do": "click", "on": { "role": "link", "name": "Choose Pro" } }
+  ]
+}

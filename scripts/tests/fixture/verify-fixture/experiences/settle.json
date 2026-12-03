@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "name": "settle",
+  "status": "approved",
+  "goal": "A slow reply still counts as a change, and a dead button does not",
+  "path": "/settle.html",
+  "steps": [
+    { "id": "s1", "do": "click", "on": { "role": "button", "name": "Wait for it" } },
+    { "id": "s2", "do": "click", "on": { "role": "button", "name": "Never changes" } }
+  ]
+}

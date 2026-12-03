@@ -1,0 +1,47 @@
+[
+  {
+    "code": "F1",
+    "bucket": "critical issue",
+    "stage": "enter",
+    "lens": "errors",
+    "body": "brain",
+    "method": "designer-skills/error-handling-ux/error-table: every error names what to type",
+    "problem": "The weight field clamps a typed value to 90 through 700 and shows no message",
+    "evidence": [
+      {
+        "kind": "measured",
+        "what": "ledger: empty-weight, phone-dark, the weight box reads 90"
+      },
+      {
+        "kind": "inferred",
+        "what": "no message appears on the page"
+      }
+    ],
+    "fix": "Show an error that says Enter 90 to 700 and keep the typed value",
+    "file": "src/weight.js",
+    "severity": 4,
+    "impact": "9 times, from Google Analytics, 2026-01-03 to 2026-01-07",
+    "effort": "S",
+    "skill": "better-writing"
+  },
+  {
+    "code": "F2",
+    "bucket": "conversion barrier",
+    "stage": "arrive",
+    "lens": "effort",
+    "body": "hands",
+    "method": "designer-skills/visual-hierarchy/primary-action: the main action sits in view",
+    "problem": "The Get matched button sits 1,187 px down on a phone",
+    "evidence": [
+      {
+        "kind": "measured",
+        "what": "ledger: own-weight, phone-dark, the button needs 1,187 px of scrolling"
+      }
+    ],
+    "fix": "Put the button under the result",
+    "severity": 3,
+    "impact": "64 visits, from Google Analytics, 2026-01-01 to 2026-01-07",
+    "effort": "S",
+    "skill": "better-layout"
+  }
+]

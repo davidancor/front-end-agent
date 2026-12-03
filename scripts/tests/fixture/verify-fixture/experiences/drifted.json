@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "drifted",
+  "status": "approved",
+  "goal": "The page shows a value that matches neither expect nor today",
+  "path": "/",
+  "read": {
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "expect",
+      "read": "result",
+      "matches": "999",
+      "today": "^000$"
+    }
+  ]
+}

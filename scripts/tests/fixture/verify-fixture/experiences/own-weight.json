@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "name": "own-weight",
+  "status": "approved",
+  "goal": "A visitor types their own weight and asks for a match",
+  "path": "/",
+  "allow_submit": false,
+  "budget": {
+    "baseline": {
+      "clicks": 4,
+      "keys": 7
+    }
+  },
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    },
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    },
+    "done": {
+      "css": "#done",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "do": "setup",
+      "steps": [
+        {
+          "do": "click",
+          "on": {
+            "css": "#cookie-ok",
+            "label": "the cookie button"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s1",
+      "do": "clear",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      }
+    },
+    {
+      "id": "s2",
+      "do": "type",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      },
+      "text": "185"
+    },
+    {
+      "id": "s3",
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "id": "s4",
+      "do": "expect",
+      "read": "result",
+      "matches": "185",
+      "should": "The page shows the weight he typed."
+    },
+    {
+      "id": "s5",
+      "do": "select",
+      "on": {
+        "role": "combobox",
+        "name": "Plan"
+      },
+      "value": "b"
+    },
+    {
+      "id": "s6",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Get matched"
+      }
+    },
+    {
+      "id": "s7",
+      "do": "expect",
+      "read": "done",
+      "matches": "Thanks",
+      "should": "The page thanks him after he asks for a match."
+    }
+  ]
+}

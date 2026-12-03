@@ -1,0 +1,25 @@
+{
+  "_defaults": {
+    "lighthouse": {
+      "performance": 90,
+      "accessibility": 90,
+      "best-practices": 90,
+      "seo": 80
+    },
+    "viewports": [375, 768, 1280, 1920],
+    "theme": "dark"
+  },
+  "acme": {
+    "name": "Acme Example",
+    "purpose": "A fictional desk lamp shop",
+    "domain": "https://acme.example",
+    "repo": null,
+    "stack": null,
+    "design_system": null,
+    "tokens_css": null,
+    "theme_css": null,
+    "design_md": null,
+    "kit": null,
+    "brand_pack": null
+  }
+}

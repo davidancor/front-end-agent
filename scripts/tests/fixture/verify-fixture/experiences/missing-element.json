@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "missing-element",
+  "status": "approved",
+  "goal": "A step names a button that is not on the page",
+  "path": "/",
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "No such button"
+      }
+    }
+  ]
+}

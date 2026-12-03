@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinecrest Fiber: My account</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --bg: #ffffff; --text: #14161a; --surface: #f3f5f8; --line: #6b7280; --primary: #1a4fd6; --on-primary: #ffffff; --danger-bg: #fde8ea; --danger-text: #7a0010; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --text: #e0e0e0; --surface: #1e1e1e; --line: #8b919c; --primary: #6b8fdc; --on-primary: #0b1020; --danger-bg: #3a1a1e; --danger-text: #ffb4bd; }
+  }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/24px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  h1 { margin: 0 0 12px; font-size: 45px; line-height: 52px; }
+  h2 { margin: 0 0 12px; font-size: 30px; line-height: 36px; }
+  h3 { margin: 0 0 8px; font-size: 20px; line-height: 26px; }
+  p { margin: 0 0 12px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+
+  .top { border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; text-decoration: none; }
+  .help-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+
+  .offer-strip { margin: 0; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); text-align: center; }
+
+  .hero { padding: 32px 0 40px; }
+  .orb { width: 96px; height: 96px; margin: 0 0 20px; border: 2px solid var(--line); border-radius: 50%; background: var(--surface); }
+  @media (prefers-reduced-motion: no-preference) {
+    .orb { animation: drift 2.4s ease-in-out infinite alternate; }
+  }
+  @keyframes drift {
+    from { transform: translateY(0) scale(1); }
+    to { transform: translateY(-8px) scale(1.03); }
+  }
+  .hero p { max-width: 30em; margin-bottom: 20px; }
+  .cta { min-height: 48px; padding: 0 24px; font: inherit; font-weight: 700; color: var(--on-primary); background: var(--primary); border: 2px solid var(--primary); border-radius: 8px; }
+
+  .plans { padding: 32px 0 40px; }
+  .plan-view { overflow: hidden; touch-action: pan-y; }
+  .plan-track { display: flex; gap: 12px; transition: transform 0.25s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    .plan-track { transition: none; }
+  }
+  .plan-card { flex: 0 0 240px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .plan-card p { margin: 0 0 8px; }
+  .plan-card .price { margin: 12px 0 0; font-weight: 700; }
+  .plan-nav { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .plan-nav p { margin: 0; }
+  .plan-nav button { min-height: 44px; padding: 0 20px; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 2px solid var(--line); border-radius: 8px; }
+  .plan-nav button:disabled { color: var(--line); }
+
+  .night { position: relative; overflow: hidden; min-height: 480px; padding: 56px 0; background-color: #0b0d1a; background-image: radial-gradient(ellipse at 50% 0%, #1d2547 0%, #0b0d1a 55%, #05060c 100%); color: #e0e0e0; }
+  .night::before { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); opacity: 0.15; mix-blend-mode: overlay; pointer-events: none; }
+  .night .wrap { position: relative; }
+  .night ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 24px; }
+  .night strong { display: block; font-size: 20px; line-height: 26px; }
+  .night li p { margin: 4px 0 0; }
+
+  .panel { padding: 32px 0; background: var(--surface); }
+  .block { padding: 24px 0; border-top: 1px solid var(--line); }
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  input[type=text], input[type=search], textarea { display: block; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; }
+  textarea { min-height: 96px; }
+  .panel button { min-height: 44px; margin-top: 16px; padding: 0 20px; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 2px solid var(--line); border-radius: 8px; }
+  .hint { margin: 0 0 8px; }
+  .msg { min-height: 24px; margin: 12px 0 0; }
+  .msg:empty { display: none; }
+  .msg button { margin: 0 0 0 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .row p { margin: 0; }
+  .row button { margin-top: 0; }
+  .switch-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+  .switch-row input { flex: none; position: relative; appearance: none; width: 56px; height: 44px; margin: 0; background: var(--bg); border: 2px solid var(--line); border-radius: 22px; cursor: pointer; }
+  .switch-row input::after { content: ""; position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: 50%; background: var(--line); }
+  .switch-row input:checked { background: var(--primary); border-color: var(--primary); }
+  .switch-row input:checked::after { left: 18px; background: var(--on-primary); }
+  @media (forced-colors: active) {
+    .switch-row input::after { background: CanvasText; }
+    .switch-row input:checked { background: Highlight; border-color: Highlight; }
+    .switch-row input:checked::after { background: HighlightText; }
+  }
+  .switch-row label { margin: 0; font-weight: 400; }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .chips button { margin-top: 0; }
+  .spin { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--text); border-top-color: transparent; border-radius: 50%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spin { animation: turn 0.8s linear infinite; }
+  }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  .alert-line { padding: 8px 12px; background: var(--danger-bg); color: var(--danger-text); border-radius: 8px; }
+  .steps { margin: 16px 0 0; padding-left: 24px; }
+  .steps li { margin: 0 0 8px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .steps li { opacity: 0; animation: rise 150ms ease forwards; }
+    .steps li:nth-child(2) { animation-delay: 50ms; }
+    .steps li:nth-child(3) { animation-delay: 100ms; }
+    .steps li:nth-child(4) { animation-delay: 150ms; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .glance { width: 100%; margin-top: 8px; border-collapse: collapse; }
+  .glance th, .glance td { padding: 8px; text-align: left; border-bottom: 1px solid var(--line); }
+
+  footer { padding: 24px 0 40px; }
+  footer p { margin: 0; }
+
+  .toasts { position: fixed; top: 12px; left: 16px; right: 16px; z-index: 5; display: grid; gap: 8px; pointer-events: none; }
+  .toast { padding: 12px 16px; background: var(--text); color: var(--bg); border: 1px solid var(--text); border-radius: 8px; }
+
+  .scrim { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
+  .sheet { width: 100%; max-width: 360px; padding: 24px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
+  .sheet h2 { font-size: 30px; line-height: 36px; }
+  .sheet .actions { display: flex; gap: 12px; margin-top: 12px; }
+  .sheet button { min-height: 44px; padding: 0 20px; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 2px solid var(--line); border-radius: 8px; }
+  .sheet button.go { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+  .sheet p { margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/">Pinecrest Fiber</a>
+    <a class="help-link" href="#help">Help</a>
+  </div>
+</header>
+<main>
+<p class="offer-strip">Spring offer: your first 3 months of Gigabit are free. Ends April 30.</p>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="orb" aria-hidden="true"></div>
+    <h1>Upgrade to Gigabit and stop waiting on downloads</h1>
+    <p>Try Gigabit free for 30 days. Your current plan stays on until you decide, and there is no contract.</p>
+    <button type="button" id="trial" class="cta">Start free trial</button>
+  </div>
+</section>
+
+<section class="plans">
+  <div class="wrap">
+    <h2>Plans for your home</h2>
+    <div class="plan-view" id="plan-view">
+      <div class="plan-track" id="plan-track">
+        <article class="plan-card">
+          <h3>Starter</h3>
+          <p>300 Mbps</p>
+          <p>Browsing, video calls, and one or two people online.</p>
+          <p class="price">$49 a month</p>
+        </article>
+        <article class="plan-card">
+          <h3>Family</h3>
+          <p>1 Gbps</p>
+          <p>Streaming on several screens and large game downloads.</p>
+          <p class="price">$69 a month</p>
+        </article>
+        <article class="plan-card">
+          <h3>Gigabit Max</h3>
+          <p>2 Gbps</p>
+          <p>Home offices, cloud backups, and a house full of devices.</p>
+          <p class="price">$89 a month</p>
+        </article>
+      </div>
+    </div>
+    <div class="plan-nav">
+      <button type="button" id="plan-prev" disabled>Previous plan</button>
+      <button type="button" id="plan-next">Next plan</button>
+      <p id="plan-pos">Plan 1 of 3</p>
+    </div>
+  </div>
+</section>
+
+<section class="night">
+  <div class="wrap">
+    <h2>Why customers stay</h2>
+    <ul>
+      <li><strong>99.9% uptime</strong><p>Measured across the last 12 months on our own network.</p></li>
+      <li><strong>Installed in 3 days</strong><p>Most upgrades need no visit to your home.</p></li>
+      <li><strong>No data caps</strong><p>Stream and download as much as you like.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="wrap">
+    <h2>Check your address</h2>
+    <p>Gigabit reaches most of Columbus. Enter the address where you want it.</p>
+    <form onsubmit="return false" novalidate>
+      <label for="zip">ZIP code</label>
+      <input id="zip" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" aria-describedby="zip-msg">
+      <p class="msg" id="zip-msg"></p>
+      <label for="city">City</label>
+      <input id="city" type="text" autocomplete="address-level2">
+      <label for="state">State</label>
+      <input id="state" type="text" maxlength="2" autocomplete="address-level1">
+      <button type="button" id="avail">Check availability</button>
+      <p class="msg" id="avail-out"></p>
+    </form>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="wrap">
+    <h2>Your account</h2>
+
+    <div class="block">
+      <h3>Notifications</h3>
+      <div class="switch-row">
+        <input type="checkbox" role="switch" id="receipts">
+        <label for="receipts">Email me receipts</label>
+        <span id="receipts-state">Off</span>
+      </div>
+      <button type="button" id="save-prefs">Save changes</button>
+    </div>
+
+    <div class="block">
+      <h3>Payment method</h3>
+      <div class="row" id="card-row">
+        <p>Visa ending 4242, expires 08/28</p>
+        <button type="button" id="remove-card">Remove card</button>
+      </div>
+      <p class="msg" id="card-msg"></p>
+    </div>
+
+    <div class="block">
+      <h3>Invoices</h3>
+      <p>See your last 12 months of bills.</p>
+      <button type="button" id="load-inv">Load invoices</button>
+      <p class="msg" id="inv-out"></p>
+    </div>
+
+    <div class="block" id="help">
+      <h3>Search help</h3>
+      <label for="q">Search help articles</label>
+      <input id="q" type="search" autocomplete="on">
+      <button type="button" id="q-go">Search</button>
+      <p class="msg" id="q-out"></p>
+      <div class="chips" id="q-chips" hidden>
+        <button type="button">refund</button>
+        <button type="button">billing</button>
+        <button type="button">router setup</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>Contact support</h3>
+      <label for="msg">Message</label>
+      <textarea id="msg">My router light is red and the internet is down.</textarea>
+      <button type="button" id="send">Send message</button>
+      <p class="msg alert-line" id="send-error" role="alert" hidden>Message not sent. Check your connection, then try again. <button type="button" id="send-retry">Try again</button></p>
+    </div>
+
+    <div class="block">
+      <h3>Service status</h3>
+      <p>Last checked 9:41 AM. All systems normal.</p>
+      <button type="button" id="refresh">Refresh status</button>
+      <p class="msg" id="status-loading" hidden><span class="spin" aria-hidden="true"></span>Loading status…</p>
+      <p class="msg" id="status-done" role="status" hidden>Last checked just now. All systems normal.</p>
+    </div>
+
+    <div class="block">
+      <h3>Installation appointment</h3>
+      <div id="appt-1">
+        <p>Your appointment code is <strong>PC-48213</strong>. You will need it on the next screen.</p>
+        <button type="button" id="appt-next">Next</button>
+      </div>
+      <div id="appt-2" hidden>
+        <p>Your appointment code is <strong>PC-48213</strong>.</p>
+        <label for="appt-code">Appointment code</label>
+        <input id="appt-code" type="text" maxlength="8" value="PC-48213" autocomplete="on">
+        <button type="button" id="appt-find">Find my appointment</button>
+        <p class="msg" id="appt-out"></p>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>Business billing</h3>
+      <p>Add your tax details if you pay for Gigabit on a business account.</p>
+      <label for="trn">Tax registration number</label>
+      <p class="hint" id="trn-help">Nine digits, for example 12-3456789. You can find it on any tax notice from the IRS.</p>
+      <input id="trn" type="text" autocomplete="on" aria-describedby="trn-help">
+    </div>
+
+    <div class="block">
+      <h3>On installation day</h3>
+      <p>Most upgrades take under an hour.</p>
+      <button type="button" id="steps-btn" aria-expanded="false" aria-controls="steps">Show install steps</button>
+      <ol class="steps" id="steps" hidden>
+        <li>We email you a 2 hour arrival window.</li>
+        <li>A technician checks the line outside your home.</li>
+        <li>We swap your router and test the speed.</li>
+        <li>You confirm and the 30 day trial starts.</li>
+      </ol>
+    </div>
+
+    <div class="block">
+      <h3>Your plan at a glance</h3>
+      <table class="glance">
+        <thead><tr><th>Plan</th><th>Speed</th><th>Price</th></tr></thead>
+        <tbody>
+          <tr><td>Starter</td><td>300 Mbps</td><td>$49</td></tr>
+          <tr><td>Family</td><td>1 Gbps</td><td>$69</td></tr>
+          <tr><td>Gigabit Max</td><td>2 Gbps</td><td>$89</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Pinecrest Fiber, 214 Harbor Street, Columbus, OH 43215. Support is open 7 days a week.</p>
+  </div>
+</footer>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="scrim" id="trial-modal" role="dialog" aria-modal="true" aria-labelledby="trial-title" hidden>
+  <div class="sheet">
+    <h2 id="trial-title">Your trial is almost ready</h2>
+    <p>We will set up your Gigabit trial and reserve an installation slot. This takes about a minute.</p>
+    <div class="actions">
+      <button type="button" id="trial-go" class="go">Continue</button>
+      <button type="button" id="trial-close">Close</button>
+    </div>
+    <p id="trial-note"></p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+
+    function toast(text, ms) {
+      var el = document.createElement("div");
+      el.className = "toast";
+      el.setAttribute("role", "status");
+      el.textContent = text;
+      $("toasts").appendChild(el);
+      setTimeout(function () { el.remove(); }, ms);
+    }
+
+    function closeTrial() {
+      $("trial-modal").hidden = true;
+      $("trial").focus();
+    }
+    $("trial").addEventListener("click", function () {
+      $("trial-modal").hidden = false;
+      $("trial-go").focus();
+    });
+    $("trial-go").addEventListener("click", function () {
+      $("trial-note").textContent = "Your trial is set up. We sent a confirmation to your email.";
+    });
+    $("trial-close").addEventListener("click", closeTrial);
+    $("trial-modal").addEventListener("click", function (event) {
+      if (event.target === this) closeTrial();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (!$("trial-modal").hidden && event.key === "Escape") closeTrial();
+    });
+
+    var track = $("plan-track");
+    var view = $("plan-view");
+    var index = 0;
+    var startX = null;
+    function show(next) {
+      index = Math.max(0, Math.min(2, next));
+      track.style.transform = "translateX(" + (-index * 252) + "px)";
+      $("plan-pos").textContent = "Plan " + (index + 1) + " of 3";
+      $("plan-prev").disabled = index === 0;
+      $("plan-next").disabled = index === 2;
+    }
+    $("plan-prev").addEventListener("click", function () { show(index - 1); });
+    $("plan-next").addEventListener("click", function () { show(index + 1); });
+    view.addEventListener("pointerdown", function (event) { startX = event.clientX; });
+    view.addEventListener("pointerup", function (event) {
+      if (startX === null) return;
+      var dx = event.clientX - startX;
+      startX = null;
+      if (dx < -40) show(index + 1);
+      if (dx > 40) show(index - 1);
+    });
+
+    var CITIES = { "10001": ["New York", "NY"], "43215": ["Columbus", "OH"], "60601": ["Chicago", "IL"] };
+    $("zip").addEventListener("input", function () {
+      var hit = CITIES[this.value];
+      if (!hit) return;
+      $("city").value = hit[0];
+      $("state").value = hit[1];
+    });
+    $("zip").addEventListener("blur", function () {
+      $("zip-msg").textContent = /^\d{5}$/.test(this.value) ? "" : "Enter a 5 digit ZIP code.";
+    });
+    $("avail").addEventListener("click", function () {
+      var zip = $("zip").value;
+      var city = $("city").value;
+      var state = $("state").value;
+      var out = $("avail-out");
+      if (!zip) {
+        out.textContent = "Enter your ZIP code first.";
+        return;
+      }
+      out.innerHTML = "<span class=\"spin\" aria-hidden=\"true\"></span>Checking your address…";
+      out.setAttribute("aria-busy", "true");
+      setTimeout(function () {
+        out.removeAttribute("aria-busy");
+        out.textContent = "Good news. Gigabit reaches " + zip + ", " + city + ", " + state + ".";
+      }, 900);
+    });
+
+    var receipts = $("receipts");
+    receipts.addEventListener("change", function () {
+      $("receipts-state").textContent = this.checked ? "On" : "Off";
+    });
+    $("save-prefs").addEventListener("click", function () {
+      toast("Settings saved", 4000);
+    });
+
+    function removeCard() {
+      $("card-row").hidden = true;
+      var msg = $("card-msg");
+      msg.innerHTML = "Your Visa ending 4242 was removed. <button type=\"button\" id=\"undo-card\">Undo</button>";
+      $("undo-card").addEventListener("click", function () {
+        $("card-row").hidden = false;
+        msg.textContent = "Your Visa ending 4242 is back.";
+      });
+    }
+    $("remove-card").addEventListener("click", removeCard);
+
+    function loadInvoices() {
+      var out = $("inv-out");
+      out.textContent = "";
+      fetch("rules-07-invoices.json")
+        .then(function (res) {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        })
+        .then(function (data) {
+          out.textContent = data.invoices.length + " invoices loaded. The newest is " + data.invoices[0] + ".";
+        })
+        .catch(function () {
+          out.innerHTML = "Could not reach the server. Your invoices did not load. <button type=\"button\" id=\"retry-inv\">Try again</button>";
+          $("retry-inv").addEventListener("click", loadInvoices);
+        });
+    }
+    $("load-inv").addEventListener("click", loadInvoices);
+
+    var TOPICS = ["refund", "billing", "router setup"];
+    function search(query) {
+      var out = $("q-out");
+      var chips = $("q-chips");
+      if (!query) {
+        out.textContent = "Type a word to search.";
+        chips.hidden = true;
+        return;
+      }
+      if (TOPICS.indexOf(query.toLowerCase()) !== -1) {
+        out.textContent = "Found 3 articles about \"" + query + "\".";
+        chips.hidden = true;
+        return;
+      }
+      out.textContent = "No results for \"" + query + "\". Did you mean refund? Or try one of these topics.";
+      chips.hidden = false;
+    }
+    $("q-go").addEventListener("click", function () { search($("q").value.trim()); });
+    $("q-chips").addEventListener("click", function (event) {
+      var button = event.target.closest("button");
+      if (!button) return;
+      $("q").value = button.textContent;
+      search(button.textContent);
+    });
+
+    function send() {
+      $("send-error").hidden = false;
+    }
+    $("send").addEventListener("click", send);
+    $("send-retry").addEventListener("click", send);
+
+    $("refresh").addEventListener("click", function () {
+      var loading = $("status-loading");
+      loading.hidden = false;
+      loading.setAttribute("aria-busy", "true");
+      $("status-done").hidden = true;
+      setTimeout(function () {
+        loading.hidden = true;
+        loading.removeAttribute("aria-busy");
+        $("status-done").hidden = false;
+      }, 800);
+    });
+
+    $("appt-next").addEventListener("click", function () {
+      $("appt-1").hidden = true;
+      $("appt-2").hidden = false;
+    });
+    $("appt-find").addEventListener("click", function () {
+      $("appt-out").textContent = $("appt-code").value.trim().toUpperCase() === "PC-48213" ? "Found. Tuesday, 9:00 to 11:00 AM." : "No appointment found for that code.";
+    });
+
+    $("steps-btn").addEventListener("click", function () {
+      var list = $("steps");
+      list.hidden = !list.hidden;
+      this.setAttribute("aria-expanded", String(!list.hidden));
+    });
+  })();
+</script>
+</body>
+</html>

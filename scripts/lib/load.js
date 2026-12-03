@@ -1,0 +1,178 @@
+// Reads a funnel, an experience, or a folder of experiences and validates every file.
+// Nothing here opens a browser. Problems come back as strings that name the file and the field.
+const fs = require("fs");
+const path = require("path");
+const Ajv = require("ajv");
+
+const SCHEMA_DIR = path.join(__dirname, "..", "schemas");
+const { WALK_FLAGS } = require("./ledger");
+const ajv = new Ajv({ allErrors: true, strictTypes: false });
+const validators = {};
+
+function validatorFor(kind) {
+  if (!validators[kind]) {
+    const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, `${kind}.schema.json`), "utf8"));
+    validators[kind] = ajv.compile(schema);
+  }
+  return validators[kind];
+}
+
+function describe(err) {
+  const where = err.instancePath || "(top level)";
+  if (err.keyword === "required") return `${where}/${err.params.missingProperty} is required`;
+  if (err.keyword === "additionalProperties") return `${where}/${err.params.additionalProperty} is not allowed`;
+  return `${where} ${err.message}`;
+}
+
+function schemaProblems(kind, data) {
+  const validate = validatorFor(kind);
+  if (validate(data)) return [];
+  return validate.errors.filter((e) => e.keyword !== "if").map(describe);
+}
+
+function badRegex(value) {
+  try {
+    new RegExp(value, "i");
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
+
+function expectProblems(exp) {
+  const problems = [];
+  exp.steps.forEach((step, i) => {
+    if (step.do !== "expect") return;
+    if (!(step.read in (exp.read || {}))) problems.push(`/steps/${i}/read "${step.read}" is not a key of read`);
+    for (const field of ["matches", "today"]) {
+      const bad = step[field] !== undefined && badRegex(step[field]);
+      if (bad) problems.push(`/steps/${i}/${field} is not a regular expression: ${bad}`);
+    }
+  });
+  const ids = exp.steps.map((s) => s.id);
+  ids.forEach((id, i) => ids.indexOf(id) !== i && problems.push(`/steps/${i}/id "${id}" is used twice`));
+  return problems;
+}
+
+function readJson(file) {
+  try {
+    return { data: JSON.parse(fs.readFileSync(file, "utf8")) };
+  } catch (e) {
+    return { problems: [`${file}: cannot read as JSON: ${e.message}`] };
+  }
+}
+
+function loadExperience(file) {
+  const { data, problems } = readJson(file);
+  if (problems) return { problems };
+  const found = schemaProblems("experience", data);
+  const all = found.length ? found : expectProblems(data);
+  return all.length ? { problems: all.map((p) => `${file}: ${p}`) } : { experience: data, file };
+}
+
+function experienceFiles(funnelFile, funnel, stage) {
+  const dir = path.join(path.dirname(funnelFile), "..", "experiences");
+  const files = [];
+  funnel.stages.forEach((s, i) => {
+    if (stage && s.id !== stage) return;
+    s.experiences.forEach((name, e) => {
+      const file = path.resolve(dir, `${name}.json`);
+      files.push({ file, where: `${funnelFile}: /stages/${i}/experiences/${e}`, stage: s.id });
+    });
+  });
+  return files;
+}
+
+function loadFunnel(file, funnel, stage) {
+  const found = schemaProblems("funnel", funnel);
+  if (found.length) return { problems: found.map((p) => `${file}: ${p}`) };
+  const ids = funnel.stages.map((s) => s.id);
+  if (stage && !ids.includes(stage)) return { problems: [`${file}: --stage "${stage}" is not a stage of this funnel. Valid ids: ${ids.join(", ")}`] };
+  const wanted = experienceFiles(file, funnel, stage);
+  if (!wanted.length) return { problems: [`${file}: ${stage ? `stage "${stage}"` : "no stage of this funnel"} lists no experiences, so there is nothing to walk`] };
+  const missing = wanted.filter((f) => !fs.existsSync(f.file));
+  if (missing.length) return { problems: missing.map((f) => `${f.where} names ${f.file}, which does not exist`) };
+  return { files: [...new Set(wanted.map((f) => f.file))], stages: stagesOf(wanted) };
+}
+
+function stagesOf(wanted) {
+  const ids = [...new Set(wanted.map((f) => f.stage))];
+  return ids.map((id) => ({ id, files: wanted.filter((f) => f.stage === id).map((f) => f.file) }));
+}
+
+const fieldName = (on) => (on.css !== undefined ? `css ${on.css}` : `${on.role}${on.name ? ` "${on.name}"` : ""}`);
+const casedFields = (exp) => exp.steps.filter((s) => s.do === "cases").map((s) => fieldName(s.on));
+const isNumber = (text) => text.trim() !== "" && Number.isFinite(Number(text));
+
+// Maps each typed field to whether a number was typed into it. Cases probe numbers, so only those fields can be refused.
+function typedFields(exp) {
+  const fields = new Map();
+  for (const step of exp.steps.filter((s) => s.do === "type")) {
+    const name = fieldName(step.on);
+    fields.set(name, fields.get(name) || isNumber(step.text));
+  }
+  return fields;
+}
+
+function uncoveredIn(items) {
+  const covered = new Set(items.flatMap((item) => casedFields(item.experience)));
+  return items
+    .map((item) => ({ item, fields: [...typedFields(item.experience)].filter(([name]) => !covered.has(name)) }))
+    .filter(({ fields }) => fields.length);
+}
+
+function stageGaps(stages, loaded) {
+  const byFile = new Map(loaded.filter((l) => l.experience).map((l) => [l.file, l]));
+  return stages.flatMap((stage) => {
+    const items = stage.files.map((file) => byFile.get(file)).filter(Boolean);
+    return uncoveredIn(items).map((gap) => ({ ...gap, stage: stage.id }));
+  });
+}
+
+const gapProblems = ({ item, fields, stage }) =>
+  fields.filter(([, numeric]) => numeric).map(([field]) => `${item.file}: it types a number into the ${field} and no experience of stage "${stage}" has a cases step for it. Add one.`);
+
+// An approved file with a bare numeric field does not load. Any other bare field only carries the flag.
+function applyGaps(loaded, gaps) {
+  return loaded.map((entry) => {
+    const own = gaps.filter((gap) => gap.item.file === entry.file);
+    if (!own.length) return entry;
+    const problems = entry.experience.status === "approved" ? own.flatMap(gapProblems) : [];
+    if (problems.length) return { file: entry.file, problems };
+    return { ...entry, experience: { ...entry.experience, flags: [WALK_FLAGS.noCases] } };
+  });
+}
+
+function loadFiles(files, stages) {
+  const loaded = files.map((file) => ({ file, ...loadExperience(file) }));
+  const guarded = stages ? applyGaps(loaded, stageGaps(stages, loaded)) : loaded;
+  return { experiences: guarded.filter((l) => l.experience), problems: guarded.flatMap((l) => l.problems || []) };
+}
+
+// Returns { experiences: [{ experience, file }], problems: [string] }.
+function loadInput(input, { stage = null } = {}) {
+  const target = path.resolve(input);
+  if (!fs.existsSync(target)) return { experiences: [], problems: [`${input} does not exist`] };
+  const notFunnel = { experiences: [], problems: [`--stage needs a funnel file, and ${input} is not one`] };
+  let files = [target];
+  let stages = null;
+  if (fs.statSync(target).isDirectory()) {
+    if (stage) return notFunnel;
+    files = fs.readdirSync(target).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(target, f));
+    if (!files.length) return { experiences: [], problems: [`${input} holds no .json files`] };
+  } else {
+    const { data, problems } = readJson(target);
+    if (problems) return { experiences: [], problems };
+    if (Array.isArray(data.stages)) {
+      const funnel = loadFunnel(target, data, stage);
+      if (funnel.problems) return { experiences: [], problems: funnel.problems };
+      files = funnel.files;
+      stages = funnel.stages;
+    } else if (stage) {
+      return notFunnel;
+    }
+  }
+  return loadFiles(files, stages);
+}
+
+module.exports = { loadInput, schemaProblems, readJson };

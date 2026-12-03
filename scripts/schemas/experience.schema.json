@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Experience: one walk of one page, the way a visitor does it",
+  "type": "object",
+  "required": ["schema_version", "name", "status", "goal", "path", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+    "status": { "enum": ["proposed", "approved"] },
+    "goal": { "type": "string", "minLength": 1 },
+    "path": { "type": "string", "pattern": "^/" },
+    "allow_submit": { "type": "boolean" },
+    "site": { "type": "string", "minLength": 1, "description": "Whose site this walks: ours, or a rival's name. Default ours." },
+    "visitor": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "The visitor type this walk plays, the same on our site and on each rival." },
+    "read": { "type": "object", "additionalProperties": { "$ref": "#/definitions/read" } },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baseline": { "$ref": "#/definitions/counts" },
+        "target": { "$ref": "#/definitions/counts" }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "allOf": [{ "$ref": "#/definitions/step" }, { "required": ["id"] }] }
+    }
+  },
+  "definitions": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clicks": { "type": "number", "minimum": 0 },
+        "keys": { "type": "number", "minimum": 0 },
+        "scroll_screens": { "type": "number", "minimum": 0 }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "css": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1, "description": "The plain name of an element found by css, for the journey page." }
+      },
+      "oneOf": [{ "required": ["role"] }, { "required": ["css"] }]
+    },
+    "read": {
+      "type": "object",
+      "required": ["prop"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "css": { "type": "string", "minLength": 1 },
+        "prop": { "enum": ["value", "text"] }
+      },
+      "oneOf": [{ "required": ["role"] }, { "required": ["css"] }]
+    },
+    "step": {
+      "type": "object",
+      "required": ["do"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "do": { "enum": ["setup", "click", "type", "clear", "select", "press", "scroll", "wait", "shot", "expect", "cases"] },
+        "on": { "$ref": "#/definitions/target" },
+        "window": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "The journey step this step's screen belongs to, such as dose or result. Rival walks use the same names, so the journey page pairs them." },
+        "only": { "enum": ["phone", "desktop"], "description": "Run this step on one size only. On the other size it is skipped and logged." },
+        "text": { "type": "string" },
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" },
+        "px": { "type": "number" },
+        "ms": { "type": "number", "minimum": 0 },
+        "read": { "type": "string", "minLength": 1 },
+        "matches": { "type": "string", "description": "A regular expression, tested without regard to case." },
+        "today": { "type": "string", "description": "A regular expression, tested without regard to case." },
+        "open": { "type": "string", "minLength": 1 },
+        "should": { "type": "string", "minLength": 1, "description": "What should happen, in plain words, for the journey page." },
+        "today_is": { "type": "string", "minLength": 1, "description": "What the page does today when it does not do what it should, in plain words." },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              { "$ref": "#/definitions/step" },
+              { "properties": { "do": { "enum": ["click", "type", "clear", "select", "press", "scroll", "wait"] } } }
+            ]
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "required": ["do"], "properties": { "do": { "const": "setup" } } }, "then": { "required": ["steps"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "click" } } }, "then": { "required": ["on"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "type" } } }, "then": { "required": ["on", "text"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "clear" } } }, "then": { "required": ["on"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "select" } } }, "then": { "required": ["on", "value"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "press" } } }, "then": { "required": ["key"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "scroll" } } }, "then": { "required": ["px"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "wait" } } }, "then": { "required": ["ms"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "expect" } } }, "then": { "required": ["read", "matches"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "const": "cases" } } }, "then": { "required": ["on", "min", "max"] } }
+      ]
+    }
+  }
+}

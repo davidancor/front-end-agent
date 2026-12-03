@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Findings: the ranked problems of one review, as improve-ui writes them to findings.json",
+  "description": "A list of findings. Shape from skills/improve-ui/SKILL.md, section A finding, and the fields rank.md adds. A file shaped { findings: [...] } is unwrapped before this schema runs.",
+  "type": "array",
+  "items": {
+    "$ref": "#/definitions/finding"
+  },
+  "definitions": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "code",
+        "body",
+        "method",
+        "bucket",
+        "severity",
+        "problem",
+        "fix",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^F[1-9][0-9]*$",
+          "description": "F1, F2, and so on, in final order. A code never changes once the user has seen it."
+        },
+        "funnel": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "With stage, places the finding in one row of the board."
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "lens": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A lens file name, or visitor for a finding from the window pass."
+        },
+        "window": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The screen of the window-by-window table. Left out for a finding that spans the page."
+        },
+        "body": {
+          "enum": [
+            "hands",
+            "eyes",
+            "brain"
+          ],
+          "description": "The visitor's body the finding hurts. Same values as BODIES in lib/journey-words.js."
+        },
+        "method": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The method and the exact rule, in one string."
+        },
+        "bucket": {
+          "enum": [
+            "critical issue",
+            "conversion barrier",
+            "ux problem",
+            "performance concern",
+            "recommendation"
+          ],
+          "description": "Same five values as the bucket row of skills/improve-ui/rank.md."
+        },
+        "severity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "0 not a problem, 1 cosmetic, 2 minor, 3 major, 4 blocks the goal."
+        },
+        "problem": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/evidence"
+          },
+          "contains": {
+            "anyOf": [
+              {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "measured"
+                  }
+                }
+              },
+              {
+                "required": [
+                  "what"
+                ],
+                "properties": {
+                  "what": {
+                    "pattern": "\\.(png|PNG|jpe?g|JPE?G|webp|WEBP)\\b"
+                  }
+                }
+              }
+            ]
+          },
+          "description": "At least one line of kind measured, or one line whose what names a screenshot file."
+        },
+        "fix": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "One change. The word none when the pressure gate found no honest replacement."
+        },
+        "file": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The source file the fix would touch. Left out when it could not be found."
+        },
+        "impact": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The visitors it touches, with unit and dates, or no visitor data."
+        },
+        "effort": {
+          "enum": [
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        "skill": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The plugin skill that holds the rules for the fix."
+        },
+        "guard": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Set only when the pressure gate replaced a fix."
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "kind",
+        "what"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "measured",
+            "inferred",
+            "reference"
+          ]
+        },
+        "what": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Names the file and the field, so a reader can open it."
+        }
+      }
+    }
+  }
+}

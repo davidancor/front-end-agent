@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture page</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1a1d24; --bar: #e8ebf2; --line: #8a93a6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #10131a; --fg: #eef1f6; --bar: #1d2230; --line: #6b7590; }
+  }
+  body { margin: 0; padding-top: 60px; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, sans-serif; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 16px; background: var(--bar); z-index: 10; }
+  header a { color: inherit; }
+  #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--bar); z-index: 10; }
+  #cookie-banner[hidden] { display: none; }
+  main { padding: 16px; }
+  label { display: block; margin-top: 12px; }
+  input, select, button { box-sizing: border-box; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  #weight { width: 140px; height: 40px; font-size: 15px; }
+  #plan, #email { width: 140px; height: 40px; font-size: 16px; }
+  #spacer { height: 1500px; }
+  #match { height: 30px; padding: 0 12px; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="#top">Home</a>
+  <a href="#top">Pricing</a>
+  <a href="#top">Contact</a>
+</header>
+
+<div id="cookie-banner">
+  <span>We use cookies.</span>
+  <button id="cookie-ok" type="button">OK</button>
+</div>
+
+<main id="top">
+  <h1>Weight check</h1>
+
+  <label for="weight">Current weight (lb)</label>
+  <input id="weight" type="number" value="220">
+  <p><output id="result" role="status"></output></p>
+
+  <select id="plan" aria-label="Plan">
+    <option value="a">Plan a</option>
+    <option value="b">Plan b</option>
+  </select>
+  <br>
+  <input id="email" type="text" aria-label="Email">
+  <p id="seen">Seen text<script type="application/ld+json">{"hidden":"json"}</script><span hidden>Hidden text</span><style>.unused { color: red; }</style></p>
+  <p id="label" style="text-transform: uppercase">Projected at week 72</p>
+  <p id="long">Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. Long text. end of long text</p>
+
+  <div id="spacer"></div>
+
+  <button id="match">Get matched</button>
+  <p id="done"></p>
+
+  <form id="lead" onsubmit="return false">
+    <button type="submit">Send</button>
+  </form>
+  <p id="gtm-status"></p>
+</main>
+
+<script>
+  var weight = document.getElementById("weight");
+  var result = document.getElementById("result");
+  function show() { result.textContent = weight.value === "" ? "" : weight.value + " lb"; }
+  weight.addEventListener("input", show);
+  weight.addEventListener("blur", function () {
+    var n = parseFloat(weight.value);
+    if (isNaN(n)) n = 90;
+    weight.value = Math.min(700, Math.max(90, n));
+    show();
+  });
+  show();
+  var banner = document.getElementById("cookie-banner");
+  banner.hidden = !!localStorage.getItem("cookie-ok");
+  document.getElementById("cookie-ok").addEventListener("click", function () {
+    localStorage.setItem("cookie-ok", "1");
+    banner.hidden = true;
+  });
+  document.getElementById("match").addEventListener("click", function () {
+    document.getElementById("done").textContent = "Thanks";
+  });
+</script>
+<script src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST"
+  onload="document.getElementById('gtm-status').textContent='loaded'"
+  onerror="document.getElementById('gtm-status').textContent='blocked'"></script>
+</body>
+</html>

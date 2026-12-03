@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "name": "reads",
+  "status": "approved",
+  "goal": "Reads hold what the visitor sees, and patterns ignore case",
+  "path": "/",
+  "read": {
+    "seen": {
+      "css": "#seen",
+      "prop": "text"
+    },
+    "label": {
+      "css": "#label",
+      "prop": "text"
+    },
+    "long": {
+      "css": "#long",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "expect",
+      "read": "seen",
+      "matches": "^Seen text$"
+    },
+    {
+      "id": "s2",
+      "do": "expect",
+      "read": "label",
+      "matches": "projected at week 72"
+    },
+    {
+      "id": "s3",
+      "do": "expect",
+      "read": "label",
+      "matches": "^no such text$",
+      "today": "^projected at WEEK 72$",
+      "open": "R1"
+    },
+    {
+      "id": "s4",
+      "do": "expect",
+      "read": "long",
+      "matches": "end of long text$"
+    }
+  ]
+}

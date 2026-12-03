@@ -1,0 +1,150 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Funnel: the stages a visitor passes through and the experiences that walk each one",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "name",
+    "goal",
+    "surface",
+    "stages"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The plain name of the journey, for the journey page."
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "approved"
+      ]
+    },
+    "main": {
+      "type": "boolean"
+    },
+    "surface": {
+      "enum": [
+        "website",
+        "app"
+      ]
+    },
+    "feeds": {
+      "type": "object",
+      "required": [
+        "funnel",
+        "stage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "funnel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "paths",
+          "experiences"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the customer does at this step, in plain words."
+          },
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(\\*|/[^*]*)$"
+            },
+            "description": "Every exact page path where this step happens. A lone * means any page, for a step such as a site-wide button. No partial patterns: list each page."
+          },
+          "event": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "title": "What he wants",
+            "description": "What the customer wants at this step."
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "title": "What he does",
+            "description": "What the customer does at this step."
+          },
+          "place": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Where he is",
+            "description": "Where the customer is: the page, the device, the setting."
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1,
+            "title": "What he thinks",
+            "description": "What the customer thinks at this step."
+          },
+          "mood": {
+            "type": "string",
+            "minLength": 1,
+            "title": "How he feels",
+            "description": "How the customer feels at this step."
+          },
+          "pain": {
+            "type": "string",
+            "minLength": 1,
+            "title": "What bothers him",
+            "description": "What gets in the customer's way at this step."
+          },
+          "chance": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Our chance",
+            "description": "What the brand can do at this step to help him."
+          },
+          "experiences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

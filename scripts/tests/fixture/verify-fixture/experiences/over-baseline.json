@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "name": "over-baseline",
+  "status": "approved",
+  "goal": "The same walk with a baseline of 3 clicks, so the run is over it",
+  "path": "/",
+  "budget": {
+    "baseline": {
+      "clicks": 3,
+      "keys": 7
+    }
+  },
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    },
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    },
+    "done": {
+      "css": "#done",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "do": "setup",
+      "steps": [
+        {
+          "do": "click",
+          "on": {
+            "css": "#cookie-ok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s1",
+      "do": "clear",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      }
+    },
+    {
+      "id": "s2",
+      "do": "type",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      },
+      "text": "185"
+    },
+    {
+      "id": "s3",
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "id": "s4",
+      "do": "expect",
+      "read": "result",
+      "matches": "185"
+    },
+    {
+      "id": "s5",
+      "do": "select",
+      "on": {
+        "role": "combobox",
+        "name": "Plan"
+      },
+      "value": "b"
+    },
+    {
+      "id": "s6",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Get matched"
+      }
+    },
+    {
+      "id": "s7",
+      "do": "expect",
+      "read": "done",
+      "matches": "Thanks"
+    }
+  ]
+}

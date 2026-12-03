@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "submit",
+  "status": "approved",
+  "goal": "A click on a submit control with no allow_submit is refused",
+  "path": "/",
+  "read": {
+    "result": {
+      "css": "#result",
+      "prop": "text"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Send"
+      }
+    }
+  ]
+}

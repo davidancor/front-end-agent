@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "name": "only",
+  "status": "approved",
+  "goal": "Steps that apply to one size only",
+  "path": "/",
+  "read": {
+    "weight": {
+      "role": "spinbutton",
+      "name": "Current weight (lb)",
+      "prop": "value"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "css": "#cookie-ok"
+      },
+      "only": "phone"
+    },
+    {
+      "id": "s2",
+      "do": "setup",
+      "steps": [
+        {
+          "do": "press",
+          "key": "Tab",
+          "only": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "do": "clear",
+      "on": {
+        "role": "spinbutton",
+        "name": "Current weight (lb)"
+      }
+    },
+    {
+      "id": "s4",
+      "do": "expect",
+      "read": "weight",
+      "matches": "^$",
+      "only": "desktop"
+    }
+  ]
+}

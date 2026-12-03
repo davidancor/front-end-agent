@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settle</title>
+</head>
+<body>
+<main>
+<h1>Settle</h1>
+<button id="slow" type="button">Wait for it</button>
+<button id="still" type="button">Never changes</button>
+<script>
+  document.getElementById("slow").addEventListener("click", function () {
+    var button = this;
+    setTimeout(function () { button.textContent = "Changed"; }, 450);
+  });
+</script>
+</main>
+</body>
+</html>

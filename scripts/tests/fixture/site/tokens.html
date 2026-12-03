@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokens fixture</title>
+<style>
+  :root { --brand: #0a6cff; --surface: #f4f1ea; --card: #ffffff; --ink: #1f2933; --radius-card: 12px; --space-card: 24px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface: #14110d; --card: #221d16; --ink: #f4f1ea; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--surface); color: var(--ink); font: 16px/24px Georgia, serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font: 700 48px/57.6px "Helvetica Neue", Arial, sans-serif; }
+  h2 { font: 600 32px/40px "Helvetica Neue", Arial, sans-serif; }
+  h3 { font: 600 24px/32px "Helvetica Neue", Arial, sans-serif; }
+  h5 { font: 600 18px/24px "Helvetica Neue", Arial, sans-serif; }
+  @media (max-width: 600px) { h1 { font-size: 32px; line-height: 38.4px; } }
+  .card { background: var(--card); border: 2px solid var(--brand); border-radius: var(--radius-card); padding: var(--space-card); margin-bottom: 40px; }
+  .row { display: flex; gap: 16px; }
+  button { background: var(--brand); color: #ffffff; border: 0; border-radius: 8px; padding: 12px 24px; font: 600 14px/20px Arial, sans-serif; }
+  input, select { color: var(--ink); background: var(--card); border: 1px solid #999999; border-radius: 4px; padding: 8px; font: 15px/20px Menlo, monospace; }
+  label { display: block; font: 13px/16px Arial, sans-serif; }
+  small { display: block; font: 12px/16px Arial, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tokens fixture heading</h1>
+  <h2>Second level</h2>
+  <h3>Third level</h3>
+  <h5>Fifth level</h5>
+  <p>First paragraph of body text.</p>
+  <p>Second paragraph of body text.</p>
+  <div class="card">
+    <label for="name">Name</label>
+    <input id="name" type="text" value="Ada">
+    <label for="plan">Plan</label>
+    <select id="plan"><option>One</option><option>Two</option></select>
+    <div class="row">
+      <button type="button">Save</button>
+      <button type="button">Send</button>
+    </div>
+    <small>Small print</small>
+  </div>
+  <div class="card">
+    <label for="mail">Email</label>
+    <input id="mail" type="text" value="ada@example.com">
+  </div>
+</main>
+</body>
+</html>

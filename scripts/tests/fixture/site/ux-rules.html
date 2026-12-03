@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UX rules</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/18px sans-serif; }
+  button, input, select { font: inherit; }
+  main { width: 340px; }
+  h2, h3 { margin: 12px 0; font: 16px/20px sans-serif; }
+  p, label { max-width: 320px; }
+  button { display: block; margin: 12px 0 0; min-height: 24px; padding: 4px 8px; background: #fff; color: #111; border: 1px solid #111; }
+  label { display: block; margin: 12px 0 0; }
+  fieldset { width: 320px; margin: 12px 0 0; padding: 12px; border: 1px solid #111; }
+  fieldset label:first-of-type { margin-top: 0; }
+  input[type=text], input[type=search], select { display: block; width: 200px; min-height: 24px; margin-top: 4px; }
+  #skeleton { height: 200px; }
+  #skeleton div { height: 14px; margin: 0 0 10px; background: #ddd; }
+  #skeleton .short { width: 160px; }
+  #shift { height: 24px; background: #ccc; }
+  #late-banner { width: 320px; background: #ddd; }
+  #fitts { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 320px; margin: 0; }
+  #fitts > * { flex: 0 0 auto; margin: 0; }
+  #secondary { width: 320px; height: 48px; }
+  #cta { display: block; width: 300px; height: 250px; line-height: 0; }
+  #cta img { display: block; width: 300px; height: 250px; }
+  #start { width: 160px; height: 44px; }
+  .filled { background: #143028; color: #fff; border-color: #143028; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  #pulse { animation: pulse 1s infinite alternate; height: 36px; margin-top: 16px; padding: 0 16px; background: #fff; color: #06c; border: 1px solid #06c; border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+  #save { width: 160px; height: 44px; }
+  .popular { width: 200px; margin-top: 12px; padding: 8px; border: 2px solid #06c; }
+  .popular h3, .popular p { margin: 0; }
+  #sw { display: inline-block; min-width: 24px; min-height: 24px; margin-top: 12px; }
+  #hole { width: 200px; height: 44px; margin: 12px 0 0; border: 1px dashed #111; }
+  #drop { height: 400px; margin: 0; }
+  #draft { margin-top: 0; }
+  [role=dialog] p { display: flex; gap: 12px; max-width: 320px; }
+  [role=dialog] button { margin: 0; }
+  #logo { margin: 12px 0 0; font: 700 20px/24px sans-serif; }
+</style>
+</head>
+<body>
+<main>
+<div id="skeleton" aria-hidden="true">
+  <div></div>
+  <div></div>
+  <div class="short"></div>
+</div>
+<div id="shift"></div>
+<div id="content" hidden>
+<div id="fitts">
+  <button id="secondary" type="button">Learn more</button>
+  <a id="cta" class="cta-banner" href="#plans" aria-label="Choose Pro"><img alt="" width="300" height="250" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a>
+</div>
+<button id="start" class="filled" type="button" autofocus>Get started</button>
+<button id="pulse" type="button">Pulse</button>
+<button id="save" class="filled" type="button">Save</button>
+<form onsubmit="return false">
+<div class="popular" id="pro-card"><h3>Pro</h3><p>$29/mo</p></div>
+<fieldset id="plans">
+  <legend>Plan</legend>
+  <label><input type="radio" name="plan" value="basic"> Basic $9/mo</label>
+  <label><input type="radio" name="plan" value="pro" checked> Pro $29/mo</label>
+</fieldset>
+<p><a id="bag" href="/cart">bag</a></p>
+<fieldset id="billing">
+  <legend>Billing</legend>
+  <label><input type="radio" name="bill" value="monthly"> Monthly</label>
+  <label><input type="radio" name="bill" value="annual"> Annual</label>
+</fieldset>
+<label><input id="news" type="checkbox" checked> Send me offers</label>
+<label><input id="prot" type="checkbox" checked> Add Premium Protection for $4.99 a month</label>
+<label><input id="terms" type="checkbox"> I agree to the terms</label>
+<p><span id="sw" role="switch" aria-checked="true" aria-label="Auto-renew" tabindex="0">Auto-renew</span></p>
+<button id="annual" type="button" aria-pressed="true">Annual billing</button>
+<label for="country">Country</label>
+<select id="country" aria-label="Country"><option value="" selected>Choose one</option><option value="us">US</option></select>
+<label for="ship">Shipping</label>
+<select id="ship" aria-label="Shipping"><option value="std">Standard</option><option value="exp" selected>Express $15</option></select>
+<label for="amount">Amount</label>
+<input id="amount" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]*" aria-describedby="amount-hint">
+<p id="amount-hint">Commas are rejected, so 1,200 is not accepted</p>
+<h2>Your weight is 180 lb</h2>
+<label for="weight">Weight</label>
+<input id="weight" type="text">
+<p id="figure">12000</p>
+<fieldset id="delivery">
+  <legend>Delivery window</legend>
+  <label><input type="radio" name="window" value="morning"> Morning</label>
+  <label><input type="radio" name="window" value="midday"> Midday</label>
+  <label><input type="radio" name="window" value="afternoon"> Afternoon</label>
+  <label><input type="radio" name="window" value="evening"> Evening</label>
+  <label><input type="radio" name="window" value="night"> Night</label>
+  <label><input type="radio" name="window" value="early"> Early</label>
+  <label><input type="radio" name="window" value="late"> Late</label>
+  <label><input type="radio" name="window" value="anytime"> Anytime</label>
+</fieldset>
+<button id="show-total" type="button">Show total</button>
+<p id="total"></p>
+</form>
+<p><label for="search">Search</label><input id="search" type="search"></p>
+<section id="result" aria-label="Result">
+  <h2>Result</h2>
+  <p>Something went wrong</p>
+</section>
+<div id="delete-dialog" role="dialog" aria-labelledby="del-title">
+  <h2 id="del-title">Delete account?</h2>
+  <p><button type="button">Delete</button><button type="button">Cancel</button></p>
+</div>
+<div id="hole">Save draft was here</div>
+<div id="drop"></div>
+<button id="draft" type="button">Save draft</button>
+<footer><p id="logo">Northwind</p></footer>
+<p id="done"></p>
+</div>
+</main>
+<script src="/slow.js"></script>
+<script>
+  document.getElementById("start").focus();
+  document.getElementById("amount").addEventListener("input", function () {
+    this.setCustomValidity(this.value.indexOf(",") === -1 ? "" : "Commas are rejected");
+  });
+  document.getElementById("show-total").addEventListener("click", function () {
+    fetch("/slow.js?total=1").then(function (res) { return res.text(); }).then(function () {
+      document.getElementById("total").textContent = "Total $29";
+    });
+  });
+  document.getElementById("content").addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button || button.id === "pulse" || button.id === "show-total") return;
+    document.getElementById("done").textContent = button.textContent;
+  });
+</script>
+</body>
+</html>
