@@ -15,6 +15,38 @@ function paintState(seen) {
   return "content";
 }
 
+async function checkedNavigation(page, navigate) {
+  let response;
+  let failure;
+  // Chrome can reject a navigation after receiving an HTTP error with an empty body.
+  const remember = (res) => {
+    if (res.request().isNavigationRequest() && res.frame() === page.mainFrame()) response = res;
+  };
+  page.on("response", remember);
+  try {
+    response = await navigate();
+  } catch (error) {
+    failure = error;
+  } finally {
+    page.off("response", remember);
+  }
+  if (response?.status() >= 400) throw new Error(`HTTP ${response.status()} loading ${response.url()}`);
+  if (failure) throw failure;
+  return response;
+}
+
+// Chromium refuses a capture for some milliseconds after a fast load, so the shot is asked for again.
+async function shootOnceAllowed(shoot, t0) {
+  for (;;) {
+    try {
+      return await shoot();
+    } catch (error) {
+      if (Date.now() - t0 > PAINT_CAP_MS) throw error;
+      await sleep(PAINT_POLL_MS);
+    }
+  }
+}
+
 // Load hides the first paint, so the shot is taken while navigation is still running.
 async function shootAtFirstPaint(page, loading, shoot) {
   const t0 = Date.now();
@@ -22,7 +54,8 @@ async function shootAtFirstPaint(page, loading, shoot) {
   loading.then(() => { done = true; }, () => { done = true; });
   const read = () => page.evaluate(F.paintProbe).catch(() => null);
   while (!done && Date.now() - t0 < PAINT_CAP_MS && paintState(await read()) === "blank") await sleep(PAINT_POLL_MS);
-  await shoot();
+  if (done) await loading;
+  await shootOnceAllowed(shoot, t0);
   const at = await read();
   return { shot_ms: Date.now() - t0, state: paintState(at), url: at ? at.url : null };
 }
@@ -30,28 +63,32 @@ async function shootAtFirstPaint(page, loading, shoot) {
 function wrapPage(page, events, hooks) {
   const idle = (ms) => (ms ? hooks.waitIdle(page, ms).catch(() => {}) : null);
   const shoot = (file) => (hooks.screenshot ? hooks.screenshot(file, false, null) : page.screenshot({ path: file }));
+  const goto = (url, { timeout = 60000 } = {}) => page.goto(url, { waitUntil: "load", timeout });
+  async function loaded(loading, { idleMs = 0, paintShot = null } = {}) {
+    const paint = paintShot && await shootAtFirstPaint(page, loading, () => shoot(paintShot)).catch(async (error) => {
+      await loading;
+      throw error;
+    });
+    const res = await loading;
+    await idle(idleMs);
+    return { status: res ? res.status() : null, url: page.url(), ...(paint && { paint: { shot: paintShot, ...paint } }) };
+  }
   return {
-    async goto(url, { idleMs = 0, timeout = 60000, paintShot = null } = {}) {
-      if (!paintShot) {
-        const res = await page.goto(url, { waitUntil: "load", timeout });
-        await idle(idleMs);
-        return { status: res ? res.status() : null, url: page.url() };
-      }
-      const loading = page.goto(url, { waitUntil: "load", timeout });
-      const paint = await shootAtFirstPaint(page, loading, () => shoot(paintShot));
-      const res = await loading;
-      await idle(idleMs);
-      return { status: res ? res.status() : null, url: page.url(), paint: { shot: paintShot, ...paint } };
-    },
+    goto: (url, options) => loaded(checkedNavigation(page, () => goto(url, options)), options),
+    gotoAllowingHttpErrors: (url, options) => loaded(goto(url, options), options),
     async reload({ idleMs = 0, timeout = 60000 } = {}) {
-      await page.reload({ waitUntil: "load", timeout });
+      await checkedNavigation(page, () => page.reload({ waitUntil: "load", timeout }));
       await idle(idleMs);
     },
     async locate(target, { visible = false } = {}) {
       const handle = await page.evaluateHandle(L.findInPage, { target, visible });
-      const el = handle.asElement();
-      if (!el) await handle.dispose();
-      return el;
+      let el;
+      try {
+        el = handle.asElement();
+        return el;
+      } finally {
+        if (!el) await handle.dispose();
+      }
     },
     async click(handle) {
       const { x, y } = await handle.evaluate(L.tapPoint);

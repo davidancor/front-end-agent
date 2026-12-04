@@ -1,5 +1,6 @@
 import json
 import runpy
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,35 @@ def test_leaks_and_secrets():
     assert result(files, "RC4") == ["owner.md"]
     assert result(files, "RC5") == ["config.json"]
     assert result(files, "RC6") == [".verify/output.json"]
+
+
+@pytest.mark.parametrize("layout", ["archive", "checkout"])
+def test_symlink_is_reported(tmp_path, capsys, layout):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "target.md").write_text("# Target\n")
+    (tmp_path / "docs" / "shortcut.md").symlink_to("target.md")
+    if layout == "checkout":
+        subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    CHECK["main"](["--root", str(tmp_path)])
+    assert "docs/shortcut.md" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("layout", ["archive", "checkout"])
+def test_symlinked_folder_is_reported_and_not_read(tmp_path, capsys, layout):
+    root = tmp_path / "release"
+    (root / "docs").mkdir(parents=True)
+    (root / "docs" / "guide.md").write_text("# Guide\n")
+    if layout == "checkout":
+        subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "guide.md").write_text("/".join(["", "home", "person", "project"]))
+    (root / "docs" / "guide.md").unlink()
+    (root / "docs").rmdir()
+    (root / "docs").symlink_to(outside, target_is_directory=True)
+    CHECK["main"](["--root", str(root)])
+    printed = capsys.readouterr().out
+    assert "docs: symlink" in printed
+    assert "docs/guide.md" not in printed

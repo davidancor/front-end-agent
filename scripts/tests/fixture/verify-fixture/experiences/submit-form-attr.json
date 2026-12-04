@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "submit-form-attr",
+  "status": "approved",
+  "goal": "A click on a button tied to a form by its form attribute, with no allow_submit, is refused",
+  "path": "/submit-form-attr.html",
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Send"
+      }
+    }
+  ]
+}

@@ -28,7 +28,8 @@ function fixtureRun(_P, ctx) {
     try {
       const args = [H.funnel("fixture"), "--base", base, "--out", work, "--driver", "playwright", "--sizes", "phone,desktop", "--themes", "dark", "--block-analytics", "on"];
       const run = await H.runExperience(args);
-      if (!run.line) throw new Error(`the fixture run exited ${run.code}: ${run.stderr.trim().split("\n")[0]}`);
+      if (run.code !== 0 || !run.line) throw new Error(`the fixture run exited ${run.code}: ${run.problem || run.stderr.trim().split("\n")[0]}`);
+      if (!run.ledger.experiences.length) throw new Error("the fixture run recorded no walks");
       return run.line.run_dir;
     } finally {
       server.close();
@@ -37,21 +38,23 @@ function fixtureRun(_P, ctx) {
   return ctx.run;
 }
 
-function mapPage(runDir) {
+function stageCards(runDir) {
   execFileSync(process.execPath, [path.join(SCRIPTS, "map-page.js"), runDir, "--funnels", FIXTURE_FUNNELS], { stdio: "pipe" });
-  return fs.readFileSync(path.join(runDir, "journey.html"), "utf8");
+  const html = fs.readFileSync(path.join(runDir, "journey.html"), "utf8");
+  return html.split("<div class='stage'>").slice(1).map((c) => c.split("<div class='arrow'>")[0].split("<div class='walk'>")[0]);
 }
 
 async function noData(P, ctx) {
   const runDir = await fixtureRun(P, ctx);
   fs.rmSync(path.join(runDir, "stage-data.json"), { force: true });
-  if (!mapPage(runDir).includes("no visitor data")) throw new Error('the map page of a run with no stage-data.json lacks "no visitor data"');
+  const cards = stageCards(runDir);
+  if (!cards.length || !cards.every((c) => c.includes(">no visitor data<"))) throw new Error('expected "no visitor data" on every stage card without stage-data.json');
 }
 
 async function boardRow(P, ctx) {
   const runDir = await fixtureRun(P, ctx);
   fs.copyFileSync(FIXTURE_STAGE_DATA, path.join(runDir, "stage-data.json"));
-  const cards = mapPage(runDir).split("<div class='stage'>").slice(1).map((c) => c.split("<div class='arrow'>")[0].split("<div class='walk'>")[0]);
+  const cards = stageCards(runDir);
   if (!cards.some((card) => card.includes("64 <small>visits</small>") && card.includes("4 taps"))) throw new Error("no step card holds both a visitor count (64 visits) and an effort number (4 taps)");
 }
 

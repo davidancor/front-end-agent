@@ -5,7 +5,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const H = require("./harness");
-const { EXPECTATIONS, entriesOf, verifySweep, verifySweepTaps, verifySweepSkips, verifySweepOnePage, verifyNoSweep, verifyMoveRows } = require("./expectations");
+const { EXPECTATIONS, entriesOf, verifySweep, verifySweepTaps, verifySweepSkips, verifySweepOnePage, verifyNoSweep, verifyMoveRows, verifyLastScreenTaps } = require("./expectations");
 const { FILES, runDriver, runExtras } = require("./runs");
 const ST = require("./site-tokens-checks");
 const { shouldBlock } = require("../lib/browser");
@@ -13,8 +13,31 @@ const M = require("./map-checks");
 const Contracts = require("./contract-checks");
 const SM = require("./site-map-checks");
 const { collectRefusals, verifyRefusals } = require("./pass-checks");
+const { EventEmitter } = require("events");
+const { wrapPage } = require("../lib/driver/page");
+const { createEvents } = require("../lib/driver/events");
 
 const DRIVERS = ["playwright", "puppeteer"];
+
+// A page whose document answers 404 while its first-paint capture is refused every time it is asked for.
+function refusedPaintError() {
+  const url = "http://localhost/gone";
+  const frame = {};
+  const answer = { status: () => 404, url: () => url, request: () => ({ isNavigationRequest: () => true }), frame: () => frame };
+  let finishNavigation;
+  const raw = Object.assign(new EventEmitter(), {
+    mainFrame: () => frame,
+    url: () => url,
+    goto: () => new Promise((resolve) => { finishNavigation = resolve; }),
+    evaluate: async () => ({ url, fp_ms: 12, fcp_ms: 16 }),
+    screenshot: async () => {
+      finishNavigation(answer);
+      throw new Error("Unable to capture screenshot");
+    },
+  });
+  const page = wrapPage(raw, createEvents(), { waitIdle: async () => {} });
+  return page.goto(url, { paintShot: "first-paint.png" }).then(() => "", (e) => e.message);
+}
 
 // Files that run in a group share one ledger, so each check sees only the walks of its own file.
 function viewOf(group, name) {
@@ -170,6 +193,20 @@ function verifyShot({ shotPass, shotPng, shotFail }) {
   assert.strictEqual(JSON.parse(shotFail.stdout.trim()).ok, false);
 }
 
+// A page that answers an HTTP error is no evidence, however well its body paints. The site map records such pages on purpose.
+function verifyErrorPage({ gone }) {
+  assert.ok(!gone.problem, gone.problem);
+  assert.notStrictEqual(gone.code, 0, "a start page that answers 404 does not exit 0");
+  assert.ok(gone.ledger, "ledger.json is written");
+  const [entry] = entriesOf(gone);
+  assert.ok(entry && entry.error, "the walk entry records that the page did not load");
+  assert.ok(entry.error.message.includes("404"), `the entry holds the status: ${entry.error.message}`);
+}
+
+function verifyShotErrorPage({ shotGone }) {
+  assert.notStrictEqual(shotGone.code, 0, `shot.js exits non-zero on a page that answers 404, stdout: ${shotGone.stdout.trim()}`);
+}
+
 // One site captured with words, one with pictures only. A missing selector is a finding, not a failure.
 function verifyTeardown({ outline, teardown, teardownDir }) {
   assert.strictEqual(outline.code, 0, `outline exit code, stderr: ${outline.stderr.trim()}`);
@@ -222,6 +259,7 @@ function buildChecks(runs, extras, profilesBefore) {
   checks.push(["own-weight totals match across drivers", () => verifyTotalsMatch(runs)]);
   checks.push(["page passes: a driver that refuses forced colors is recorded as unsupported, and a page that will not open fails each pass in its own field", () => verifyRefusals(extras.refusals)]);
   checks.push(["window-diff of a run against itself reports the same cost everywhere", () => verifyWindowDiff(runs.playwright.green)]);
+  checks.push(["window-diff counts the taps and keys after the last window in the whole-walk row", () => verifyLastScreenTaps()]);
   checks.push(["window-diff reports a swap and a tapped control that moved, and a move alone exits 0", () => verifyMoveRows()]);
   checks.push(["one browser launch per run, whatever the number of experiences", () => verifyLaunches(runs, extras)]);
   checks.push(["analytics policy: auto skips localhost, blocks other hosts", verifyPolicy]);
@@ -251,6 +289,9 @@ function buildChecks(runs, extras, profilesBefore) {
   checks.push(["installed project playwright-core is used", () => driverOf(extras.projectPlaywright, { tool: "playwright", from: "project" })]);
   checks.push(["shot.js passes on the fixture and exits 1 on a wrong regex", () => verifyShot(extras)]);
   for (const [name, check] of ST.checks(extras.siteTokens)) checks.push([name, check]);
+  checks.push(["an experience whose start page answers 404 exits non-zero and its entry says the page did not load, with the status", () => verifyErrorPage(extras)]);
+  checks.push(["shot.js exits non-zero on a page that answers 404", () => verifyShotErrorPage(extras)]);
+  checks.push(["a page that answers 404 reports the status when its first-paint capture is refused every time", () => assert.match(extras.refusedPaint, /404/)]);
   checks.push(["teardown.js outlines the fixture and captures words and pictures per scope", () => verifyTeardown(extras)]);
   for (const [name, check] of SM.checks) checks.push([name, () => check(extras.siteMap)]);
   checks.push(["temp profile count is unchanged", () => assert.strictEqual(H.countProfiles(), profilesBefore, "front-end-* folders in the temp folder changed")]);
@@ -266,6 +307,7 @@ async function main() {
   try {
     const [pw, pp, extras] = await Promise.all([runDriver(env, "playwright"), runDriver(env, "puppeteer"), runExtras(env)]);
     extras.refusals = await collectRefusals();
+    extras.refusedPaint = await refusedPaintError();
     extras.map = await M.buildPages({ funnelRun: extras.funnel, stageRun: extras.stage, proposedRun: pw.green, failingRun: extras.failing, work });
     for (const [name, check] of buildChecks({ playwright: pw, puppeteer: pp }, extras, profilesBefore)) {
       try {

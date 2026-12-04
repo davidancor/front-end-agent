@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+, Python 3, and Chromium for HTML mockups."
 metadata:
   author: "David Ancor"
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # design

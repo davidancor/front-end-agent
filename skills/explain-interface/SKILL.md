@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires a browser, access to the page source, or a screenshot."
 metadata:
   author: "David Ancor"
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # Interface explanation

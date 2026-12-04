@@ -415,26 +415,32 @@ function verifyUxRules(run) {
   verifyBusyCue(run);
 }
 
-// Handmade ledgers, no browser. A swap and a long primary move are reported. Only a costlier walk exits 1.
-function verifyMoveRows() {
+// Run folders that hold only a handmade ledger.json, and a call to window-diff.js on two of them. No browser.
+function handmadeRuns(prefix) {
   const { spawnSync } = require("child_process");
   const os = require("os");
   const script = path.join(__dirname, "..", "window-diff.js");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "wd-move-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const write = (name, experiences) => {
     const dir = path.join(root, name);
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, "ledger.json"), JSON.stringify({ experiences }));
     return dir;
   };
-  const screen = (controls, clicks = 1) => ({ n: 1, window: "landing", text: "Hello", cost: { clicks, keys: 0, scroll_px: 0 }, controls });
-  const walk = (steps, controls, clicks) => ({ name: "home", size: "phone", theme: "light", steps, windows: [screen(controls, clicks)] });
   const run = (before, after) => {
     const result = spawnSync(process.execPath, [script, before, after], { encoding: "utf8" });
     assert.ok(result.status === 0 || result.status === 1, result.stderr || String(result.error));
     const rows = result.stdout.trim() ? result.stdout.trim().split("\n").map((line) => JSON.parse(line)) : [];
     return { status: result.status, rows };
   };
+  return { root, write, run };
+}
+
+// Handmade ledgers, no browser. A swap and a long primary move are reported. Only a costlier walk exits 1.
+function verifyMoveRows() {
+  const { root, write, run } = handmadeRuns("wd-move-");
+  const screen = (controls, clicks = 1) => ({ n: 1, window: "landing", text: "Hello", cost: { clicks, keys: 0, scroll_px: 0 }, controls });
+  const walk = (steps, controls, clicks = 1) => ({ name: "home", size: "phone", theme: "light", steps, totals: { clicks, keys: 0, scroll_px: 0 }, windows: [screen(controls, clicks)] });
   const moved = (rows) => rows.filter((row) => row.changed === "control moved" || row.changed === "control left the screen");
   try {
     const home = { role: "link", name: "Home", x: 0, y: 0 };
@@ -489,6 +495,26 @@ function verifyMoveRows() {
     );
     assert.strictEqual(costly.status, 1, "a costlier walk still exits 1");
     assert.strictEqual(moved(costly.rows).length, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// Taps and keys made after the last window opened belong to no window, so the whole-walk row counts the walk's own totals.
+function verifyLastScreenTaps() {
+  const { root, write, run } = handmadeRuns("wd-tail-");
+  const walk = (totals) => ({
+    name: "home", size: "phone", theme: "light", steps: [], totals: { scroll_px: 0, ...totals },
+    windows: [{ n: 1, window: "landing", text: "Hello", cost: { clicks: 1, keys: 0, scroll_px: 0 }, controls: [] }],
+  });
+  try {
+    const diff = run(write("tail-before", [walk({ clicks: 1, keys: 0 })]), write("tail-after", [walk({ clicks: 3, keys: 2 })]));
+    const [whole] = diff.rows;
+    assert.strictEqual(whole.window, "whole walk", "the first row is the whole walk");
+    assert.strictEqual(whole.changed, "costlier", "two more taps and two keys on the last screen cost more");
+    assert.deepStrictEqual([whole.before.taps_and_keys, whole.after.taps_and_keys], [1, 5], "the row holds the totals of the walk");
+    assert.strictEqual(diff.rows.find((row) => row.window === "landing").changed, "same cost", "the window row still counts only the window");
+    assert.strictEqual(diff.status, 1, "a costlier walk exits 1");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -604,6 +630,8 @@ const EXPECTATIONS = {
   "over-baseline": { group: "red", verify: verifyOverBaseline },
   "bad-schema": { code: 2, verify: verifyBadSchema },
   submit: { code: 2, verify: verifySubmit },
+  "submit-image": { code: 2, verify: verifySubmit },
+  "submit-form-attr": { code: 2, verify: verifySubmit },
 };
 
-module.exports = { EXPECTATIONS, entriesOf, step, verifySweep, verifySweepTaps, verifySweepSkips, verifySweepOnePage, verifyNoSweep, verifyMoveRows };
+module.exports = { EXPECTATIONS, entriesOf, step, verifySweep, verifySweepTaps, verifySweepSkips, verifySweepOnePage, verifyNoSweep, verifyMoveRows, verifyLastScreenTaps };

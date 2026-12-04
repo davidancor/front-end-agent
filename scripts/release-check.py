@@ -71,18 +71,28 @@ class HtmlLinks(HTMLParser):
 
 
 def tree_files(root):
-    """Use tracked paths in a checkout and every regular file in an archive."""
+    """Collect release files and report symlinks without following them."""
     if (root / ".git").exists():
         tracked = subprocess.check_output(["git", "-C", root, "ls-files", "-z"], text=True)
         paths = [root / name for name in tracked.split("\0") if name]
     else:
         paths = sorted(root.rglob("*"))
-    return {
-        path.relative_to(root).as_posix(): path.read_bytes()
-        for path in paths
-        if not path.is_symlink() and path.is_file()
-        and not {".git", "__pycache__", ".pytest_cache"}.intersection(path.relative_to(root).parts)
-    }
+    files = {}
+    symlinks = set()
+    for path in paths:
+        relative = path.relative_to(root)
+        component = root
+        for part in relative.parts:
+            if part in {".git", "__pycache__", ".pytest_cache"}:
+                break
+            component /= part
+            if component.is_symlink():
+                symlinks.add(component.relative_to(root).as_posix())
+                break
+        else:
+            if path.is_file():
+                files[relative.as_posix()] = path.read_bytes()
+    return files, sorted(symlinks)
 
 
 def scan_text(path, data):
@@ -231,7 +241,7 @@ def skill_problems(files):
     return problems
 
 
-def checks(files):
+def checks(files, symlinks=()):
     license_text = files.get("LICENSE", b"")
     notice = files.get("NOTICE", b"")
     readme = files.get("README.md", b"")
@@ -265,7 +275,7 @@ def checks(files):
         ("RC3", "No personal paths", [path for path, value in text.items() if PERSONAL_PATH.search(value)]),
         ("RC4", "No private owner identifiers", [path for path, value in text.items() if PERSONAL_ID.search(value)]),
         ("RC5", "No secrets", [path for path, value in text.items() if SECRET.search(value)]),
-        ("RC6", "No private files", [path for path in files if (
+        ("RC6", "No private files or symlinks", [f"{path}: symlink" for path in symlinks] + [path for path in files if (
             path in PRIVATE_FILES or PurePosixPath(path).name == ".mcp.json"
             or set(PurePosixPath(path).parts) & PRIVATE_DIRS
         )]),
@@ -284,7 +294,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args(argv)
-    results = checks(tree_files(args.root))
+    results = checks(*tree_files(args.root))
     for code, label, problems in results:
         print(f"{code} {'FAIL' if problems else 'PASS'} {label}")
         for problem in problems:

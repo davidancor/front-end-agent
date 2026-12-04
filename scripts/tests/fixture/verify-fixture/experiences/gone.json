@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "gone",
+  "status": "approved",
+  "goal": "A page answers 404 with a body that looks fine",
+  "path": "/gone",
+  "steps": [{ "id": "s1", "do": "wait", "ms": 0 }]
+}

@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires access to the project source and its local preview."
 metadata:
   author: "David Ancor"
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # Variants

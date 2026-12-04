@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+ and Chromium."
 metadata:
   author: "David Ancor"
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 # verify-ui

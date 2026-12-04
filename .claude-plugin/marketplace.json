@@ -4,14 +4,14 @@
     "name": "David Ancor"
   },
   "metadata": {
-    "version": "0.8.0",
+    "version": "0.8.1",
     "description": "14 skills and 1 agent for front-end design and verification."
   },
   "plugins": [
     {
       "name": "front-end",
       "source": "./",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "description": "14 skills and 1 agent for brand setup, customer journeys, UI review, visual design, and browser verification."
     }
   ]

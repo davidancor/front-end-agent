@@ -77,6 +77,9 @@ async function runExtras(env) {
   extras.shotPass = await H.runScript("shot.js", [base + "/", extras.shotPng, "--selector", "h1", "--regex", "Weight"]);
   extras.shotFail = await H.runScript("shot.js", [base + "/", path.join(work, "shot-fail.png"), "--selector", "h1", "--regex", "NOT ON THE PAGE"]);
 
+  extras.gone = await H.runExperience([H.experience("gone"), "--base", base, "--out", tmp(work, "gone-"), ...NARROW]);
+  extras.shotGone = await H.runScript("shot.js", [base + "/gone", path.join(work, "shot-gone.png"), "--selector", "h1", "--regex", "Gone"]);
+
   extras.siteTokens = await ST.runAll(env);
 
   extras.teardownDir = path.join(work, "teardown");

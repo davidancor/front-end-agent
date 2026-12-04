@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "submit-image",
+  "status": "approved",
+  "goal": "A click on an image submit control with no allow_submit is refused",
+  "path": "/submit-image.html",
+  "steps": [
+    {
+      "id": "s1",
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Send"
+      }
+    }
+  ]
+}

@@ -34,6 +34,11 @@ function startServer() {
       }, 1500);
       return;
     }
+    if (url === "/gone") {
+      res.statusCode = 404;
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      return res.end("<!doctype html><title>Gone</title><h1>Gone</h1>");
+    }
     const file = path.join(FIXTURE, "site", url === "/" ? "index.html" : url);
     if (!file.startsWith(path.join(FIXTURE, "site")) || !fs.existsSync(file)) {
       res.statusCode = 404;

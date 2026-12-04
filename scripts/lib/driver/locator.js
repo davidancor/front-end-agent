@@ -204,7 +204,7 @@ function probeInPage(el) {
   const valueLength = field ? String(el.value).length : el.isContentEditable ? el.textContent.length : 0;
   const transitions = cs.transitionDuration.split(",").map((d) => (d.trim().endsWith("ms") ? parseFloat(d) : parseFloat(d) * 1000));
   const control = el.closest("button, input");
-  const submit = !!control && (control.matches("button[type=submit], input[type=submit]") || (control.tagName === "BUTTON" && !control.hasAttribute("type") && !!control.closest("form")));
+  const submit = !!control && (control.matches("button[type=submit], input[type=submit], input[type=image]") || (!!control.form && control.type === "submit"));
   return {
     tag,
     type: tag === "input" ? el.type : null,

@@ -20,7 +20,7 @@ function walksOf(runDir) {
   const file = path.join(runDir, "ledger.json");
   if (!fs.existsSync(file)) throw new Error(`${runDir} holds no ledger.json`);
   const ledger = JSON.parse(fs.readFileSync(file, "utf8"));
-  return new Map(ledger.experiences.map((e) => [keyOf(e), { windows: e.windows || [], tapped: tappedNames(e) }]));
+  return new Map(ledger.experiences.map((e) => [keyOf(e), { windows: e.windows || [], tapped: tappedNames(e), effort: effort(e.totals) }]));
 }
 
 const firstLines = (windows) => {
@@ -77,8 +77,7 @@ function compare(beforeDir, afterDir) {
     const oldLines = firstLines(old);
     const newLines = firstLines(now);
     const labels = [...new Set([...old.map(labelOf), ...now.map(labelOf)])];
-    const total = (ws) => ws.reduce((n, w) => n + effort(w.cost), 0);
-    rows.push({ walk, window: "whole walk", changed: total(now) > total(old) ? "costlier" : total(now) < total(old) ? "cheaper" : "same cost", before: { windows: old.length, taps_and_keys: total(old) }, after: { windows: now.length, taps_and_keys: total(now) } });
+    rows.push({ walk, window: "whole walk", changed: nowWalk.effort > oldWalk.effort ? "costlier" : nowWalk.effort < oldWalk.effort ? "cheaper" : "same cost", before: { windows: old.length, taps_and_keys: oldWalk.effort }, after: { windows: now.length, taps_and_keys: nowWalk.effort } });
     for (const window of labels) {
       const a = old.find((w) => labelOf(w) === window);
       const b = now.find((w) => labelOf(w) === window);

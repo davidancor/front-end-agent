@@ -46,7 +46,7 @@ async function readPass(browser, { url, out, size, theme }) {
   const page = await browser.newPage({ viewport: SIZES[size], theme, block: makeBlocker(true) });
   try {
     const res = await page.goto(url, { idleMs: IDLE_MS });
-    if (res.status === null || res.status >= 400) throw new Error(`${url} answered HTTP ${res.status}`);
+    if (res.status === null) throw new Error(`${url} answered HTTP ${res.status}`);
     const raw = await page.evaluate(T.tokensInPage, { roles: T.ROLE_SELECTORS, cell: T.CELL_PX });
     const shot = `viewport-${size}-${theme}.png`;
     await page.screenshot(path.join(out, shot));

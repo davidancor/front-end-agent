@@ -100,6 +100,21 @@ async function runGuard(work) {
   return { guard, guardOut, guardRun };
 }
 
+const LIGHT_DRIFT = "The light page writes a second weight";
+
+// The failing run's ledger plus a light walk of own-weight whose second expectation drifted. The dark walk, the one the page prefers, passes.
+async function variantPage(failingRun, work) {
+  const dir = path.join(work, "variant-run");
+  fs.mkdirSync(dir);
+  const ledger = JSON.parse(fs.readFileSync(path.join(failingRun.line.run_dir, "ledger.json"), "utf8"));
+  const light = JSON.parse(JSON.stringify(ledger.experiences.find((e) => e.name === "own-weight")));
+  light.theme = "light";
+  Object.assign(light.expectations[1], { state: "drifted", today_is: LIGHT_DRIFT });
+  ledger.experiences.push(light);
+  fs.writeFileSync(path.join(dir, "ledger.json"), JSON.stringify(ledger));
+  return build(dir, [], failingFunnels(work));
+}
+
 async function buildPages({ funnelRun, stageRun, proposedRun, failingRun, work }) {
   const dir = funnelRun.line.run_dir;
   const noData = await build(dir, []);
@@ -113,10 +128,11 @@ async function buildPages({ funnelRun, stageRun, proposedRun, failingRun, work }
   const partial = await build(stageRun.line.run_dir, [], unwalkedFunnels(work));
   const proposed = await build(proposedRun.line.run_dir, []);
   const failed = await build(failingRun.line.run_dir, [], failingFunnels(work));
+  const variant = await variantPage(failingRun, work);
   const noLedger = await H.runScript("map-page.js", [fs.mkdtempSync(path.join(work, "empty-")), "--funnels", FUNNELS]);
   const rejected = await rejectFindings(dir, work);
   const guard = await runGuard(work);
-  return { dir, noData, journey, board, oneEntry, partial, proposed, failed, noLedger, rejected, ...guard };
+  return { dir, noData, journey, board, oneEntry, partial, proposed, failed, variant, noLedger, rejected, ...guard };
 }
 
 function line(run) {
@@ -337,10 +353,29 @@ function verifyWindowSection({ journey }) {
   assert.ok(section.includes("No rival walked"), "a step with no rival says so");
 }
 
+const approvalRowOf = (html, goal) => section(html, "Saved walks").split("<tr>").find((r) => r.includes(goal)) || assert.fail(`no saved walk for: ${goal}`);
+const goalOf = (name) => JSON.parse(fs.readFileSync(H.experience(name), "utf8")).goal;
+
+// A walk that stopped on an error has no expectation to flag, and "Nothing" would say the page works.
+function verifyApprovalOfFailedWalk({ failed }) {
+  line(failed);
+  const row = approvalRowOf(failed.html, goalOf("missing-element"));
+  assert.ok(row.includes("visible"), `the row lists the error: ${row}`);
+  assert.ok(!row.includes("Nothing"), `the row does not say the walk works: ${row}`);
+}
+
+function verifyApprovalOfOtherTheme({ variant }) {
+  line(variant);
+  const row = approvalRowOf(variant.html, goalOf("own-weight"));
+  assert.ok(row.includes(LIGHT_DRIFT), `a failure in the light walk shows in the row: ${row}`);
+}
+
 const extra = [
   ["the journey page shows each window with its screenshot, landing first", verifyWindowSection],
   ["a first tap that changes nothing makes the control dead, whatever a later tap does", verifyFirstTapVerdict],
   ["the journey page has a sentence for a tap that changes nothing", verifyNoEffectSentence],
+  ["the approval table lists the error of a walk that stopped, and never says nothing is wrong", verifyApprovalOfFailedWalk],
+  ["the approval table lists a failed expectation from any walk of the same experience", verifyApprovalOfOtherTheme],
   ["a findings file where a finding lacks body or method, or holds an unknown body, exits 2 with the index and the field", verifyFindingFields],
   ["the funnel board shows the body and the method on each finding row", verifyBoardBody],
   ["an approved file that types a number into a field with no cases step in its stage fails to load and exits 2", verifyBareApproved],

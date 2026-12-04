@@ -81,7 +81,7 @@ async function visit(browser, url, shotFile) {
   const seen = { status: null, final: null, title: "", links: [], error: null, shot: false };
   const page = await browser.newPage({ viewport: VIEWPORT, theme: "light", block: makeBlocker(true) });
   try {
-    const res = await page.goto(url, { timeout: LOAD_MS, idleMs: IDLE_MS });
+    const res = await page.gotoAllowingHttpErrors(url, { timeout: LOAD_MS, idleMs: IDLE_MS });
     seen.status = res.status;
     seen.final = page.url();
     if (res.status === null) seen.error = "no response";

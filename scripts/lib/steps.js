@@ -130,17 +130,20 @@ function targetRecord(f) {
 
 async function perform({ ctx, step, kind, scope }) {
   const { page } = ctx;
-  let handle = null;
+  const handle = step.on ? await locateOrWait(page, step) : null;
   let facts = null;
   let scrolled = 0;
-  if (step.on) {
-    handle = await locateOrWait(page, step);
-    facts = { ...(await page.evaluateOn(handle, probeInPage)), ad_look: await page.evaluateOn(handle, F.adLook) };
-    kind.guard?.(ctx, step, facts);
-    scrolled = await page.evaluateOn(handle, scrollToTarget);
+  let acted;
+  try {
+    if (handle) {
+      facts = { ...(await page.evaluateOn(handle, probeInPage)), ad_look: await page.evaluateOn(handle, F.adLook) };
+      kind.guard?.(ctx, step, facts);
+      scrolled = await page.evaluateOn(handle, scrollToTarget);
+    }
+    acted = await kind.act({ page, handle, step, facts });
+  } finally {
+    if (handle) await handle.dispose().catch(() => {});
   }
-  const acted = await kind.act({ page, handle, step, facts });
-  if (handle) await handle.dispose().catch(() => {});
   return {
     ...kind.cost(step, facts),
     scroll_px: scrolled + (acted?.moved || 0),
@@ -157,9 +160,11 @@ const capped = (value) => (value.length > READ_CAP ? `${value.slice(0, READ_CAP)
 async function readOne(page, spec) {
   const handle = await page.locate(spec);
   if (!handle) return "";
-  const value = await page.evaluateOn(handle, readInPage, spec.prop);
-  await handle.dispose().catch(() => {});
-  return value;
+  try {
+    return await page.evaluateOn(handle, readInPage, spec.prop);
+  } finally {
+    await handle.dispose().catch(() => {});
+  }
 }
 
 async function readAll(ctx) {

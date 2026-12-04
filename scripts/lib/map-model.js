@@ -40,6 +40,8 @@ const costLine = (entries, size, totalsOf = walkTotals) => {
 
 const failedOf = (entry) => entry.expectations.filter((x) => x.state !== "pass").map((x) => ({ text: W.todayText(x), code: x.open || "" }));
 
+const uniqueProblems = (problems) => problems.filter((p, i) => problems.findIndex((other) => other.text === p.text && other.code === p.code) === i);
+
 function shotsOf(entry) {
   const shots = [];
   for (const s of entry.steps) {
@@ -83,8 +85,7 @@ function hurtsOf(entries, names) {
   const walks = names.map((n) => pick(entries.filter((e) => e.name === n), "phone") || pick(entries.filter((e) => e.name === n), "desktop")).filter(Boolean);
   const problems = walks.flatMap(failedOf);
   const flags = walks.flatMap((e) => W.flagSentences(walkSteps(e), e.viewport));
-  const unique = (list, key) => list.filter((x, i) => list.findIndex((y) => key(y) === key(x)) === i);
-  return { problems: unique(problems, (p) => `${p.text}|${p.code}`), flags: [...new Set(flags)] };
+  return { problems: uniqueProblems(problems), flags: [...new Set(flags)] };
 }
 
 function stageCard({ stage, index, funnel, data, ctx }) {
@@ -126,11 +127,17 @@ function journeyOf({ funnel, number, funnels, ctx }) {
 }
 
 function approvalRows(ledger, status) {
-  const names = [...new Set(ledger.experiences.filter((e) => e.status === status).map((e) => e.name))];
+  const walks = ledger.experiences.filter((e) => e.status === status);
+  const names = [...new Set(walks.map((e) => e.name))];
   return names.map((name) => {
-    const entries = named(ledger, name);
+    const entries = walks.filter((e) => e.name === name);
     const main = pick(entries, "phone") || entries[0];
-    return { goal: main.goal || name, flagging: failedOf(main) };
+    const flagging = entries.flatMap((e) => {
+      const problems = failedOf(e);
+      if (e.error) problems.push({ text: e.error.message, code: "" });
+      return problems;
+    });
+    return { goal: main.goal || name, flagging: uniqueProblems(flagging) };
   });
 }
 
