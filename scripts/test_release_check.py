@@ -22,6 +22,17 @@ def result(files, code):
     return next(errors for check, _, errors in CHECK["checks"](files) if check == code)
 
 
+def test_notice_credits_ux_motion_principles():
+    notice = (ROOT / "NOTICE").read_bytes()
+    files = {"LICENSE": b"MIT License\nCopyright (c) 2026 David Ancor\n", "NOTICE": notice}
+    assert notice.count(b"Permission is hereby granted") == 3
+    assert b"Copyright (c) 2026 Chase Builds" in notice
+    assert b"chasebuilds/ux-motion-principles" in notice
+    assert result(files, "RC1") == []
+    stripped = notice.replace(b"Chase Builds", b"Nobody")
+    assert result({**files, "NOTICE": stripped}, "RC1")
+
+
 def test_release_catalog(catalog):
     assert CHECK["skill_problems"](catalog) == []
 

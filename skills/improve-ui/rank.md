@@ -52,6 +52,9 @@ Merge two findings with one root cause into one, and keep both evidence lines.
 | Contrast, color, the two themes | `better-colors` |
 | A label, a button text, an error message | `better-writing` |
 | A press, a transition, a loading state | `make-interfaces-feel-better` |
+| Transform origin, easing, a shared element moving between screens, object constancy, toast stacking, a scrim, a drag lift (`gesture-patterns: drag elevation`), a preview before commit (feedforward) | `better-ui` for the surface and depth, `make-interfaces-feel-better` for the motion timing |
+| Scroll snap, other gestures, thresholds (`gesture-patterns: ...`) | `better-accessibility` for the control that replaces the gesture, `better-layout` for placement |
+| Inline validation, a poka-yoke guard, an error message (`error-handling-ux: ...`) | `better-writing` for the words, `better-accessibility` for `aria-describedby` and focus |
 | A component with many states | `break` |
 | Two or three ways to solve one problem | `variant` |
 | Radius, shadow, icon, small polish | `better-ui` |

@@ -145,3 +145,38 @@ Exits are softer and less attention-grabbing than enters. The user's focus is mo
 - Exit duration should be shorter than enter duration (150ms vs 300ms)
 - Use a subtle exit when it preserves spatial context. Remove immediately when motion adds no information, the interaction repeats frequently, or reduced motion is requested.
 
+
+## List stagger
+
+The ~100ms stagger is for semantic chunks of a page hero. An item list is different: stagger 30 to 60ms per item and keep the whole cascade under 300ms. Past the first 6 to 8 items, reveal the rest together so a long list never makes anyone wait.
+
+## Origin awareness and fast closing
+
+Anchor `transform-origin` to the trigger, never screen center: `var(--radix-popover-content-transform-origin)`, or the button or card that opened it. Close faster than open. An exit runs one half to one third of the entry: open ~250ms ease-out, close 100 to 150ms ease-in.
+
+## Follow through
+
+Children lag the parent by 20 to 60ms, or use a spring with damping 0.7 to 0.85, on sheets and cards with loose parts.
+
+## Shared element transition
+
+Zoom one image: animate its bounds and radius with `object-fit: cover` on every frame, 400 to 500ms, `cubic-bezier(0.32, 0.72, 0, 1)`. Use the View Transitions API (`view-transition-name`) or Motion `layoutId`. Crossfade under reduced motion.
+
+## Object constancy
+
+Reordered or filtered list items slide to their new place, 250 to 400ms ease-out, using FLIP or Motion `layout` with stable keys. Crossfade under reduced motion.
+
+## Spatial model
+
+- Forward slides in from the right, back slides out to the right, ~350ms, plus an edge swipe.
+- Sheets rise from the bottom. Close on a drag past 25% of height or a downward fling over 0.4px/ms, and keep a visible close button.
+- Tabs never slide sideways.
+- Mirror all of it in RTL.
+
+## Skeletons
+
+Match the exact layout slots. Run one left-to-right `linear` shimmer. Fade the real content in over ~160ms ease-out. Drop the shimmer under reduced motion.
+
+## Fling
+
+A released drag keeps its velocity: project the end point from the release velocity, then settle on the nearest target with a spring.

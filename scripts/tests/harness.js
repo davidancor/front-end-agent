@@ -54,7 +54,7 @@ function startServer() {
 
 function runScript(script, args) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(SCRIPTS, script), ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [path.join(SCRIPTS, script), ...args], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
@@ -82,9 +82,18 @@ async function runExperience(args) {
   return run;
 }
 
-// Counts profile folders the scripts leave in the system temp folder.
-function countProfiles() {
-  return fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("front-end-")).length;
+// Counts profile folders the scripts leave in a temp folder (the current one by default).
+function countProfiles(dir = os.tmpdir()) {
+  return fs.readdirSync(dir).filter((f) => f.startsWith("front-end-")).length;
+}
+
+// A private temp root inside the system temp folder (a snap Chromium can still reach it). Every child
+// process and in-process helper that follows gets TMPDIR, TMP and TEMP pointing at it, so their
+// front-end-* profiles land here and no other user's or run's folders are counted.
+function makeTempRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fe-tmp-"));
+  for (const key of ["TMPDIR", "TMP", "TEMP"]) process.env[key] = root;
+  return root;
 }
 
 function makeWorkDir() {
@@ -109,4 +118,4 @@ const experience = (name) => path.join(FIXTURE, "verify-fixture", "experiences",
 const funnel = (name) => path.join(FIXTURE, "verify-fixture", "funnels", `${name}.json`);
 const badFunnel = (name) => path.join(FIXTURE, "verify-fixture", "bad-funnels", `${name}.json`);
 
-module.exports = { startServer, runScript, runExperience, countProfiles, makeWorkDir, writeRepo, writeBrokenLauncher, experience, funnel, badFunnel };
+module.exports = { startServer, runScript, runExperience, countProfiles, makeTempRoot, makeWorkDir, writeRepo, writeBrokenLauncher, experience, funnel, badFunnel };

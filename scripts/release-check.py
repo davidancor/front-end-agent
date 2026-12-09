@@ -263,8 +263,8 @@ def checks(files, symlinks=()):
     return [
         ("RC1", "MIT license and upstream notices", [] if (
             b"MIT License" in license_text and b"Copyright (c) 2026 David Ancor" in license_text
-            and notice.count(b"Permission is hereby granted") == 2
-            and all(term in notice for term in (b"Julien Thibeaut", b"Jakub Krehel", b"Open Design contributors", b"END OF TERMS AND CONDITIONS"))
+            and notice.count(b"Permission is hereby granted") == 3
+            and all(term in notice for term in (b"Julien Thibeaut", b"Jakub Krehel", b"Copyright (c) 2026 Chase Builds", b"Open Design contributors", b"END OF TERMS AND CONDITIONS"))
         ) else ["missing project license or upstream license text"]),
         ("RC2", "Public installation guide", [] if (
             b"{{REPO}}" not in readme and all(term in readme for term in (

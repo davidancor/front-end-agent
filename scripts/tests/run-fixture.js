@@ -245,7 +245,7 @@ function verifyWindowDiff(run) {
   assert.ok(rows.every((r) => r.changed === "same cost"), `a run against itself changes nothing: ${rows.filter((r) => r.changed !== "same cost").map((r) => r.window)}`);
 }
 
-function buildChecks(runs, extras, profilesBefore) {
+function buildChecks(runs, extras, tmpRoot) {
   const checks = [];
   for (const driver of DRIVERS) {
     FILES.forEach((name) => checks.push([`${name} [${driver}]`, () => verifyFile(runs, driver, name)]));
@@ -294,12 +294,13 @@ function buildChecks(runs, extras, profilesBefore) {
   checks.push(["a page that answers 404 reports the status when its first-paint capture is refused every time", () => assert.match(extras.refusedPaint, /404/)]);
   checks.push(["teardown.js outlines the fixture and captures words and pictures per scope", () => verifyTeardown(extras)]);
   for (const [name, check] of SM.checks) checks.push([name, () => check(extras.siteMap)]);
-  checks.push(["temp profile count is unchanged", () => assert.strictEqual(H.countProfiles(), profilesBefore, "front-end-* folders in the temp folder changed")]);
+  checks.push(["temp profile count is unchanged", () => assert.strictEqual(H.countProfiles(tmpRoot), 0, "front-end-* folders leaked into the run's own temp folder")]);
   return checks;
 }
 
 async function main() {
-  const profilesBefore = H.countProfiles();
+  const originalTmp = ["TMPDIR", "TMP", "TEMP"].map((k) => [k, process.env[k]]);
+  const tmpRoot = H.makeTempRoot();
   const work = H.makeWorkDir();
   const { server, base } = await H.startServer();
   const env = { base, work };
@@ -309,7 +310,7 @@ async function main() {
     extras.refusals = await collectRefusals();
     extras.refusedPaint = await refusedPaintError();
     extras.map = await M.buildPages({ funnelRun: extras.funnel, stageRun: extras.stage, proposedRun: pw.green, failingRun: extras.failing, work });
-    for (const [name, check] of buildChecks({ playwright: pw, puppeteer: pp }, extras, profilesBefore)) {
+    for (const [name, check] of buildChecks({ playwright: pw, puppeteer: pp }, extras, tmpRoot)) {
       try {
         check();
         console.log(`PASS ${name}`);
@@ -321,6 +322,8 @@ async function main() {
   } finally {
     server.close();
     fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    for (const [k, v] of originalTmp) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
   process.exitCode = failed ? 1 : 0;
 }

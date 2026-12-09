@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+, Python 3, and Chromium for HTML mockups."
 metadata:
   author: "David Ancor"
-  version: "0.8.1"
+  version: "0.9.0"
 ---
 
 # design
@@ -76,6 +76,12 @@ Dials, 1 to 10: layout variance (1 symmetric, 10 asymmetric), motion (1 static, 
 ## Banned by default
 
 Teal accent, purple glow, gradient text, animated status dots, cards inside cards, a colored left rule on every card, a centered hero when layout variance is above 4, one font for everything, placeholder copy, gray image boxes, emoji as icons.
+
+## Feedforward and polish
+
+- Feedforward: show the consequence before the commit. A drop zone highlights as a card nears it, a slider shows its live value, a button is named for its action, and a preview reverts when the pointer leaves.
+- Aesthetic-usability: polish the core hero action first, since people forgive friction in what looks good. That same effect masks friction in their stated sentiment, so check polished screens against the measured walk cost, not against how they feel.
+- Motion rules for the build (directional easings, shared elements, spatial model) are in [motion.md](motion.md#build-motion-rules).
 
 ## Rules
 

@@ -25,3 +25,11 @@ A repo with no `components.json` needs one written by hand. Use the shadcn CLI c
 
 - React Bits is MIT plus the Commons Clause. Install its components into the brand's repo. Never copy its code into this plugin.
 - No custom mouse cursor, so no Target Cursor, Blob Cursor, Splash Cursor, Ghost Cursor, or Glow Cursor. `taste-skill` bans them at `SKILL.md:105`. A spotlight, a magnet, or a shape that follows the pointer draws no cursor and passes.
+
+## Build motion rules
+
+The curves, timings, and patterns a mockup or build uses live in the animation guide. Link to them instead of inventing values:
+
+- Directional easings: [animations.md](../better-ui/animations.md#directional-easings).
+- Shared element zoom: [enter-exit.md](../better-ui/enter-exit.md#shared-element-transition).
+- Spatial model for navigation and sheets: [enter-exit.md](../better-ui/enter-exit.md#spatial-model).

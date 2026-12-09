@@ -217,3 +217,15 @@ img {
 Use `outline-black/10` and `outline-white/10` specifically, not `outline-slate-*`, `outline-zinc-*`, `outline-neutral-*`, or any tinted scale.
 
 **Why outline instead of border?** `outline` never affects layout, adding no width or height at any offset, and `outline-offset: -1px` draws the ring just inside the image edge so it hugs the corner radius.
+
+## Solid drawing
+
+Give a raised surface volume with layered shadows, a 1px top-edge highlight, and a small perspective tilt: `perspective` 800 to 1200px, `rotateX` and `rotateY` at most 10 to 15deg. More reads as a gimmick.
+
+## Drag elevation
+
+A lifted card scales to `1.03` to `1.06`. Above `1.08` it reads as a zoom. Add a 2 to 4deg tilt and a deep shadow: `0 24px 40px rgba(0,0,0,.6), 0 8px 14px rgba(0,0,0,.4)`, on a ~150ms spring. Leave a gap placeholder where the card was, and settle over ~160ms on drop. In dark themes the lifted surface gets lighter, since shadows barely show.
+
+## Modal scrim
+
+Black at 32% in light themes, 60 to 75% in dark. Fade in over ~200ms, out faster. Lock scroll. Click closes it when there is no unsaved work. The scrim never sits behind menus, popovers, or toasts.

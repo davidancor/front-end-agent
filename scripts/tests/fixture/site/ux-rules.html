@@ -40,6 +40,17 @@
   [role=dialog] p { display: flex; gap: 12px; max-width: 320px; }
   [role=dialog] button { margin: 0; }
   #logo { margin: 12px 0 0; font: 700 20px/24px sans-serif; }
+  .rail { display: flex; gap: 8px; width: 320px; overflow-x: auto; margin: 12px 0 0; }
+  .rail > div { flex: 0 0 120px; height: 24px; background: #ddd; }
+  #u-rail-ok { scroll-snap-type: x mandatory; }
+  #u-rail-ok > div { scroll-snap-align: start; }
+  .sticky { position: sticky; top: 0; height: 24px; margin: 12px 0 0; }
+  #u-sticky-ok { background: #fff; }
+  .nest { margin: 12px 0 0; padding: 4px; border: 1px solid #111; }
+  #u-lp-a { margin-top: 12px; }
+  #u-lp-label { margin: 4px 0 20px; }
+  .eased { transition: background-color 200ms linear; }
+  #u-eased-ok { transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 </style>
 </head>
 <body>
@@ -113,6 +124,19 @@
 <div id="hole">Save draft was here</div>
 <div id="drop"></div>
 <button id="draft" type="button">Save draft</button>
+<section id="ux-principles-samples">
+  <img id="u-img" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+  <div id="u-rail" class="rail"><div></div><div></div><div></div><div></div><div></div></div>
+  <div id="u-rail-ok" class="rail"><div></div><div></div><div></div><div></div><div></div></div>
+  <div id="u-sticky" class="sticky">Sticky bar</div>
+  <div id="u-sticky-ok" class="sticky">Sticky bar</div>
+  <div id="u-deep" class="nest"><div class="nest"><div id="u-deep-leaf" class="nest">Three boxes</div></div></div>
+  <input id="u-lp-a" type="text" aria-label="First name">
+  <label id="u-lp-label" for="u-lp-b">Last name</label>
+  <input id="u-lp-b" type="text">
+  <button id="u-linear" class="eased" type="button">Linear</button>
+  <button id="u-eased-ok" type="button">Eased</button>
+</section>
 <footer><p id="logo">Northwind</p></footer>
 <p id="done"></p>
 </div>

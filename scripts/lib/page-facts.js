@@ -778,4 +778,138 @@ function paintFacts() {
   };
 }
 
-module.exports = { layoutFacts, windowLayout, textFacts, smallTaps, radii, headerFacts, frames, charts, mainHtml, describeFocus, focusableCount, controlLabels, jumpLinks, choices, adLook, runAxe, paintProbe, paintFacts };
+// Six rules a page can break that a stylesheet read can show: media with no reserved space, carousels with no snap,
+// see-through sticky bars, boxes nested three deep, labels nearer the field above, and linear easing on controls.
+function uxFacts() {
+  const out = { unsized_media: [], unsnapped_carousels: [], transparent_sticky: [], deep_boxes: [], label_proximity: [], linear_motion: [] };
+  try {
+    if (!document.body) return out;
+    const CAP = 20;
+    const drawn = (el) => {
+      try {
+        return !!el.checkVisibility({ visibilityProperty: true });
+      } catch {
+        return false;
+      }
+    };
+    const clear = (c) => !c || c === "rgba(0, 0, 0, 0)" || c === "transparent";
+    const selectorOf = (el) => {
+      if (el.id) return `#${CSS.escape(el.id)}`;
+      const parts = [];
+      let node = el;
+      while (node && node.nodeType === 1 && node !== document.body && parts.length < 4) {
+        let part = node.localName;
+        if (node.id) {
+          parts.unshift(`#${CSS.escape(node.id)}`);
+          break;
+        }
+        const cls = typeof node.className === "string" ? node.className.trim().split(/\s+/).filter(Boolean)[0] : "";
+        if (cls) part += `.${CSS.escape(cls)}`;
+        const same = node.parentElement ? [...node.parentElement.children].filter((c) => c.localName === node.localName) : [];
+        if (same.length > 1) part += `:nth-of-type(${same.indexOf(node) + 1})`;
+        parts.unshift(part);
+        node = node.parentElement;
+      }
+      return parts.join(" > ");
+    };
+    const push = (key, item) => {
+      if (out[key].length < CAP) out[key].push(item);
+    };
+    const all = [...document.body.querySelectorAll("*")].filter(drawn);
+
+    for (const el of all) {
+      const tag = el.localName;
+      const cs = getComputedStyle(el);
+
+      if (tag === "img" || tag === "video" || tag === "iframe") {
+        const attrs = el.hasAttribute("width") && el.hasAttribute("height");
+        const map = el.computedStyleMap ? el.computedStyleMap() : null;
+        const height = map ? String(map.get("height")) : "auto";
+        const minHeight = map ? String(map.get("min-height")) : "auto";
+        const reserved = attrs || cs.aspectRatio !== "auto" || height !== "auto" || (minHeight !== "auto" && minHeight !== "0px");
+        if (!reserved) push("unsized_media", { selector: selectorOf(el), tag });
+      }
+
+      if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 24) {
+        const kids = [...el.children].filter(drawn);
+        if (kids.length >= 2) {
+          const box = el.getBoundingClientRect();
+          const peeks = kids.some((k) => {
+            const r = k.getBoundingClientRect();
+            return r.left < box.right - 8 && r.right > box.right + 8;
+          });
+          const snap = cs.scrollSnapType || "none";
+          if (snap === "none") push("unsnapped_carousels", { selector: selectorOf(el), snap, peeks, children: kids.length });
+        }
+      }
+
+      if (cs.position === "sticky" && clear(cs.backgroundColor) && cs.backgroundImage === "none" && (!cs.backdropFilter || cs.backdropFilter === "none")) {
+        push("transparent_sticky", { selector: selectorOf(el), top: cs.top });
+      }
+
+      if (el.matches("a, button, [role=button], [role=switch], [role=menuitem], [role=tab], [role=dialog], summary")) {
+        const skip = el.matches("[role=progressbar], progress, [aria-busy=true]") || /spin|shimmer|marquee|progress|loader/i.test(`${el.id} ${typeof el.className === "string" ? el.className : ""}`);
+        if (!skip) {
+          const list = (value) => (value || "").split(/,(?![^(]*\))/).map((v) => v.trim());
+          const secs = (v) => (v.endsWith("ms") ? parseFloat(v) : parseFloat(v) * 1000) || 0;
+          const check = (kind, durations, timings, names) => {
+            const d = list(durations);
+            const t = list(timings);
+            const n = names ? list(names) : null;
+            for (let i = 0; i < d.length; i++) {
+              const ms = secs(d[i]);
+              if (ms > 0 && t[i % t.length] === "linear" && (!n || n[i % n.length] !== "none")) return { selector: selectorOf(el), duration_ms: Math.round(ms), kind };
+            }
+            return null;
+          };
+          const hit = check("transition", cs.transitionDuration, cs.transitionTimingFunction, null) || check("animation", cs.animationDuration, cs.animationTimingFunction, cs.animationName);
+          if (hit) push("linear_motion", hit);
+        }
+      }
+    }
+
+    const boxed = (el, cs) => {
+      const sides = ["Top", "Right", "Bottom", "Left"];
+      if (sides.every((s) => parseFloat(cs[`border${s}Width`]) >= 1 && cs[`border${s}Style`] !== "none")) return true;
+      if (cs.boxShadow && cs.boxShadow !== "none") return true;
+      if (clear(cs.backgroundColor)) return false;
+      const parent = el.parentElement;
+      return !parent || getComputedStyle(parent).backgroundColor !== cs.backgroundColor;
+    };
+    const boxCache = new WeakMap();
+    const isBox = (el) => {
+      if (!boxCache.has(el)) boxCache.set(el, boxed(el, getComputedStyle(el)));
+      return boxCache.get(el);
+    };
+    for (const el of all) {
+      if (!el.matches("div, section, article, aside, fieldset, li") || !isBox(el)) continue;
+      let depth = 1;
+      for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+        if (isBox(node)) depth++;
+      }
+      if (depth === 3) push("deep_boxes", { selector: selectorOf(el), depth });
+    }
+
+    const controls = all.filter((el) => el.matches("input:not([type=hidden]), select, textarea, button"));
+    for (const label of all) {
+      if (label.localName !== "label" || !label.htmlFor) continue;
+      const target = document.getElementById(label.htmlFor);
+      if (!target || !drawn(target)) continue;
+      const lr = label.getBoundingClientRect();
+      const tr = target.getBoundingClientRect();
+      if (tr.top < lr.bottom - 1) continue;
+      const scope = label.closest("form, fieldset, section, main") || document.body;
+      const before = controls.filter((c) => c !== target && scope.contains(c) && !label.contains(c) && label.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING);
+      const prev = before[before.length - 1];
+      if (!prev) continue;
+      const above = Math.round(lr.top - prev.getBoundingClientRect().bottom);
+      const own = Math.round(tr.top - lr.bottom);
+      if (above >= 0 && own > above + 2) push("label_proximity", { selector: selectorOf(label), for_id: label.htmlFor, gap_own_px: own, gap_above_px: above });
+    }
+  } catch {
+    return { unsized_media: [], unsnapped_carousels: [], transparent_sticky: [], deep_boxes: [], label_proximity: [], linear_motion: [] };
+  }
+  return out;
+}
+
+module.exports = { uxFacts, layoutFacts, windowLayout, textFacts, smallTaps, radii, headerFacts, frames, charts, mainHtml, describeFocus, focusableCount, controlLabels, jumpLinks, choices, adLook, runAxe, paintProbe, paintFacts };

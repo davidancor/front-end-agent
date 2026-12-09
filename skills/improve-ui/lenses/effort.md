@@ -29,4 +29,7 @@ Rules:
 - Totals over `budget.baseline` are a finding by themselves: this stage got more expensive.
 - A lookup that cuts typing is a finding. This is Parkinson's law read as an effort rule. Read the `keys` of each `type` step, and the stage `totals`. Find fields that one short key could fill, such as a postcode or ZIP code that returns the city and state. The guide's example is an address, from about 30 keys to 7. Cite the keys now, the keys with the lookup, and each rival's `totals.keys` for the same stage first. The 30 and the 7 are an example and never a target. Body hands. Method `parkinsons-law: lookup`.
 
+- Goal gradient. In a multi-step onboarding or setup checklist, count the steps the visitor already finished, such as account created or email verified, so progress starts above 0 percent. Show the percent and the steps left, and put the shortest remaining task next. Body `brain`. Method `laws-of-ux: goal-gradient`.
+- A ZIP to city and state lookup, card type from the first digits, and a country from the locale are Tesler's law in `brain.md`, Pre-fill. When the finding is the typing saved, report it here as `parkinsons-law: lookup`, and not twice. Hidden primary controls and disclosure deeper than 2 levels are `brain.md`, Choices at a decision.
+
 Each finding names the stage, the step id, the number, and one change.

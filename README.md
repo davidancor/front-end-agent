@@ -1,6 +1,6 @@
 # Front End Agent
 
-Version 0.8.1 ships 14 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
+Version 0.9.0 ships 14 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
 
 ## Install
 

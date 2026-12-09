@@ -1,5 +1,12 @@
 {
   "name": "front-end-agent",
-  "version": "0.8.1",
-  "description": "14 skills and 1 agent guide for brand setup, customer journeys, UI review, visual design, and browser verification."
+  "version": "0.9.0",
+  "description": "14 skills and 1 agent guide for brand setup, customer journeys, UI review, visual design, and browser verification.",
+  "contextFileName": "agents/front-end.md",
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@1.8.0"]
+    }
+  }
 }

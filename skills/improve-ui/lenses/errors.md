@@ -11,10 +11,10 @@ Answers:
 
 Rules. For each `known` or `drifted` expectation, and for each of the five cases, ask four things in order:
 
-1. **Prevented.** Could the control make the mistake impossible: a range, a smart default, the right keyboard? For a numeric field filled as `1,200`, the finding is the Liberal in check in `brain.md`. That finding accepts `1,200` as 1200.
-2. **Detected.** Does the page notice at once, at the field, before the customer moves on?
-3. **Explained.** Does a message say what happened and what to type, in plain words, next to the field?
-4. **Recoverable.** Is the customer's input kept as typed, so they fix it and do not start over?
+1. **Prevented.** Could the control make the mistake impossible: a range, a smart default, the right keyboard, a disabled option that cannot work, the right input type, a field limit? For an irreversible delete of a repo or an account, the action-named button ("Delete pixel-garden") stays disabled until the visitor types the exact name. An undoable action skips the confirm. Method `error-handling-ux: poka-yoke`. For a numeric field filled as `1,200`, the finding is the Liberal in check in `brain.md`. That finding accepts `1,200` as 1200.
+2. **Detected.** Does the page notice at once, at the field, before the customer moves on? Format and password rules show up front and tick off live as each is met, with a small pop of about 260 ms. A red error never shows while the visitor types in a field for the first time. Check on blur, then re-check live so the error clears the moment it is fixed. Method `error-handling-ux: inline validation`.
+3. **Explained.** Does a message say what happened and what to type, in plain words, next to the field? Space for the message is reserved so the layout never shifts (`cls`), and the message is linked with `aria-describedby`. Method `error-handling-ux: inline validation`.
+4. **Recoverable.** Is the customer's input kept as typed, with the typed text intact, so they fix it and do not start over?
 
 - A value that the page changes in silence fails 2, 3, and 4. That is the worst case. Cite the `reads` value before and after.
 - A result shown for an input that makes no sense is a finding: the page should refuse, not compute.

@@ -203,3 +203,56 @@ Motion is a budget, not a garnish. Three rules decide whether an animation belon
 }
 ```
 
+
+## Directional easings
+
+Slow in, slow out. Pick the curve by what the element is doing, not by habit.
+
+| Motion | Curve |
+| --- | --- |
+| Enter | `cubic-bezier(0.16, 1, 0.3, 1)` (ease-out) |
+| Exit | `cubic-bezier(0.7, 0, 0.84, 0)` (ease-in) |
+| Point to point, both ends on screen | `cubic-bezier(0.65, 0, 0.35, 1)` (ease-in-out) |
+
+`linear` is for spinners, progress bars, shimmers, and marquees. Nothing else.
+
+## Timing and frequency of use
+
+- Hover and press: 100 to 150ms.
+- UI transitions: 150 to 300ms.
+- Large panels and full-screen moves: up to ~400ms. Past 500ms feels slow, except one-time onboarding.
+- High-frequency tools (a command palette opened 50 times a day, row hover, tab switch) appear near-instantly: 150ms or less, or instant.
+- Under `prefers-reduced-motion`, swap movement for a quick fade or an instant state change.
+
+## Squash, stretch, anticipation, and exaggeration
+
+- Standard buttons keep `scale(0.96)` on press. See [scale on press](#scale-on-press).
+- Area-preserving squash and stretch (`scaleX(1.1) scaleY(0.9)`, 80 to 150ms) belongs only to physical, playful elements: toggles, like buttons, draggable cards. Never squash text, numbers, or data.
+- Anticipation is a small opposite wind-up, 60 to 200ms and 5 to 25% of the main travel. Reserve it for launches and flings, never plain buttons.
+- Secondary action is one quiet supporting cue, at the same time or right after: the heart fills while the count ticks, the check draws while the button turns green. Cut it if it competes with the main action.
+- Exaggerated feedback, such as a `1.2` like pop or a 3-shake wrong password (~300ms), is for moments that matter. Never for routine actions.
+
+## Moving in arcs
+
+A diagonal move over 40px animates `x` and `y` with different easings, ease-out on one axis and ease-in on the other, so the path curves. Under 40px, keep the path straight.
+
+## Interruptible motion and direct manipulation
+
+- Animate from the current value and never block input. CSS transitions and springs retarget mid-flight. Keyframes restart, so never use them on reversible menus, drawers, or toggles.
+- A dragged element tracks the pointer 1:1 on every frame: `setPointerCapture`, write `transform`, keep the grab offset. No spring or lerp until release.
+- Common fate: a multi-item selection moves on one path in one frame, with zero stagger.
+- Rubber-band past an edge with `offset = (1 - 1 / (drag * 0.55 / size + 1)) * size`.
+
+## Shape morphing and odometer
+
+- A submit button morphs from its width to a circle at its height (~200ms ease-in-out, center fixed, `aria-busy="true"`, block double submits). It springs back to width and draws a checkmark with `stroke-dashoffset` (~180ms ease-out). When the work finishes in under 1s, skip the spinner and go straight to the check.
+- Odometer: a number the user is watching change rolls only the digits that changed, in fixed-width `overflow: hidden` columns with `tabular-nums`. Roll up on a rise, down on a fall, ~300ms per digit with a small spring overshoot, right to left about 30ms apart (NumberFlow or AnimateNumber). Skip it in high-refresh tables, and swap it for an instant change under reduced motion.
+
+## Hover delay and menu aim
+
+- The first tooltip waits 500 to 700ms. Neighbors open at 0ms within ~300ms (`skipDelayDuration`). Close immediately on leave. Never hold touch-essential information in a tooltip.
+- A diagonal hover submenu uses a safe triangle (`safePolygon`, ~300ms stop delay) so the pointer can cross to it.
+
+## Toast stacking
+
+Follow the Sonner pattern: at most 3 visible, newest in front, older toasts shifted 14px and scaled down 5% per step with their text hidden. Expand on hover with 14px gaps and pause the ~4s timer. 356px wide, `aria-live="polite"`, never over a primary action.

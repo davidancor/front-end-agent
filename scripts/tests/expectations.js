@@ -408,7 +408,41 @@ function verifyBusyCue(run) {
   }
 }
 
+const UX_KEYS = ["unsized_media", "unsnapped_carousels", "transparent_sticky", "deep_boxes", "label_proximity", "linear_motion"];
+
+// ux-rules holds one violation of each DOM rule and a clean control beside it. ux-rules-clean holds only the clean twins.
+function verifyUxFacts(run) {
+  for (const e of entriesOf(run).filter((entry) => entry.name === "ux-rules")) {
+    const where = `${e.size}-${e.theme}`;
+    const ux = e.page.ux_facts;
+    assert.ok(ux, `${where} ux_facts`);
+    for (const key of UX_KEYS) assert.ok(Array.isArray(ux[key]), `${where} ${key} is a list`);
+    const only = (key, selector) => assert.deepStrictEqual(ux[key].map((f) => f.selector), [selector], `${where} ${key} flags only ${selector}`);
+    only("unsized_media", "#u-img");
+    only("unsnapped_carousels", "#u-rail");
+    assert.strictEqual(ux.unsnapped_carousels[0].snap, "none", `${where} rail has no snap`);
+    assert.strictEqual(ux.unsnapped_carousels[0].peeks, true, `${where} rail peeks`);
+    only("transparent_sticky", "#u-sticky");
+    only("deep_boxes", "#u-deep-leaf");
+    assert.strictEqual(ux.deep_boxes[0].depth, 3, `${where} deep box depth`);
+    only("label_proximity", "#u-lp-label");
+    assert.strictEqual(ux.label_proximity[0].for_id, "u-lp-b", `${where} label points at its field`);
+    assert.ok(ux.label_proximity[0].gap_own_px > ux.label_proximity[0].gap_above_px, `${where} label gaps`);
+    only("linear_motion", "#u-linear");
+    assert.strictEqual(ux.linear_motion[0].kind, "transition", `${where} linear kind`);
+    assert.strictEqual(ux.linear_motion[0].duration_ms, 200, `${where} linear duration`);
+  }
+}
+
+function verifyUxClean(run) {
+  for (const e of entriesOf(run)) {
+    const where = `${e.size}-${e.theme}`;
+    for (const key of UX_KEYS) assert.deepStrictEqual(e.page.ux_facts[key], [], `${where} clean ${key}`);
+  }
+}
+
 function verifyUxRules(run) {
+  verifyUxFacts(run);
   verifyLocatorControls(run);
   verifyChoices(run);
   verifyFirstPaint(run);
@@ -626,6 +660,7 @@ const EXPECTATIONS = {
   passes: { group: "green", verify: (run) => { PASSES.verifyPasses(run); BLUR.verifyBlur(run, pngPixel); } },
   "passes-clean": { group: "green", verify: (run) => { PASSES.verifyPassesClean(run); BLUR.verifyBlur(run, pngPixel); } },
   "ux-rules": { code: 0, verify: verifyUxRules },
+  "ux-rules-clean": { code: 0, verify: verifyUxClean },
   drifted: { group: "red", verify: verifyDrifted },
   "over-baseline": { group: "red", verify: verifyOverBaseline },
   "bad-schema": { code: 2, verify: verifyBadSchema },

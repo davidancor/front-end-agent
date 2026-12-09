@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires access to the project source and a browser for visual checks."
 metadata:
   author: "David Ancor"
-  version: "0.8.1"
+  version: "0.9.0"
 ---
 
 # UI polish
@@ -116,6 +116,22 @@ Icons use `currentColor` and take hover, selected and disabled states from CSS c
 Give high-frequency interactions instant feedback, or a transition of `150ms` or less on opacity and color. A custom animation there charges its attention cost on every trigger.
 
 Every animated state change also needs a static cue: color, an icon, or a label. Motion is never the only feedback channel.
+
+## Build and polish principles
+
+Short rules; the recipes are linked.
+
+- Directional easings: enter `cubic-bezier(0.16, 1, 0.3, 1)`, exit `cubic-bezier(0.7, 0, 0.84, 0)`, on-screen moves `cubic-bezier(0.65, 0, 0.35, 1)`. `linear` only for spinners, progress, shimmers, marquees. See [animations.md](animations.md#directional-easings).
+- Timing follows frequency: hover and press 100 to 150ms, transitions 150 to 300ms, large panels up to ~400ms. See [animations.md](animations.md#timing-and-frequency-of-use).
+- Squash and stretch only on playful toggles, likes, and draggable cards. Buttons keep `scale(0.96)`. See [animations.md](animations.md#squash-stretch-anticipation-and-exaggeration).
+- Diagonal moves over 40px curve in an arc. See [animations.md](animations.md#moving-in-arcs).
+- Drags track the pointer 1:1, and keyframes never drive reversible UI. See [animations.md](animations.md#interruptible-motion-and-direct-manipulation).
+- Submit morphs and odometer numbers: [animations.md](animations.md#shape-morphing-and-odometer).
+- Tooltip delay, menu aim, and toast stacking: [hover delay](animations.md#hover-delay-and-menu-aim), [toasts](animations.md#toast-stacking).
+- Item lists stagger 30 to 60ms, under 300ms total. See [enter-exit.md](enter-exit.md#list-stagger).
+- Anchor origin to the trigger and close in half the open time. See [enter-exit.md](enter-exit.md#origin-awareness-and-fast-closing).
+- Shared elements, object constancy, spatial model, skeletons: [shared element](enter-exit.md#shared-element-transition), [constancy](enter-exit.md#object-constancy), [spatial model](enter-exit.md#spatial-model), [skeletons](enter-exit.md#skeletons).
+- Drag elevation and modal scrim: [drag elevation](surfaces.md#drag-elevation), [scrim](surfaces.md#modal-scrim).
 
 ## Before you finish
 

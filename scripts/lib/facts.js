@@ -108,6 +108,7 @@ async function collectFacts(opts) {
     control_labels: await page.evaluate(F.controlLabels),
     choices: await page.evaluate(F.choices),
     ad_like: await page.evaluate(F.adLook),
+    ux_facts: await page.evaluate(F.uxFacts, size.viewport),
     first_paint: { ...opts.paint, ...(await page.evaluate(F.paintFacts)) },
   };
   Object.assign(facts, await saveMarkdown(page, opts));
