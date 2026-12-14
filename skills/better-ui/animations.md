@@ -102,7 +102,7 @@ function Button({ static: isStatic, className, children, ...props }) {
 <Button static>Submit</Button>       {/* no scale */}
 ```
 
-## Skip animation on page load
+## No first-render animation on stateful controls
 
 Use `initial={false}` on `AnimatePresence` to stop enter animations firing on first render. An element already in its default state animates on later state changes, not on page load.
 
