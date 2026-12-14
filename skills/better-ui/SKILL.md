@@ -87,7 +87,7 @@ A large dark gradient can show bands. The color changes in 8-bit steps, and the 
 
 A `scale(0.96)` on click gives a button tactile feedback. Always `0.96`; anything below `0.95` feels exaggerated. Add a `static` prop to switch it off where motion would distract. See [recipes for CSS, Tailwind and Motion](animations.md#scale-on-press).
 
-## Skip animation on page load
+## No first-render animation on stateful controls
 
 Use `initial={false}` on `AnimatePresence` to keep enter animations off the first render. Check that it leaves intentional page entrances intact.
 
