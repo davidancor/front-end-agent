@@ -1,4 +1,5 @@
 // Puppeteer adapter. Takes the puppeteer or puppeteer-core module.
+const { guardRequests } = require("./auth");
 const { createEvents } = require("./events");
 const { wrapPage, listenCommon, cleanData } = require("./page");
 
@@ -7,13 +8,14 @@ const hooks = {
   select: (handle, value) => handle.select(value),
 };
 
-async function launch(puppeteer, { executablePath, userDataDir, args }) {
+async function launch(puppeteer, { executablePath, userDataDir, args, auth }) {
   const browser = await puppeteer.launch({ executablePath, headless: true, userDataDir, args });
-  const home = (await browser.pages())[0] || (await browser.newPage());
+  const home = auth ? null : (await browser.pages())[0] || (await browser.newPage());
   return {
     // reducedMotion opens the page as a visitor who set that preference, so it holds from the first request.
     async newPage({ viewport, theme, block, reducedMotion = false }) {
-      const page = await browser.newPage();
+      const context = auth ? await browser.createBrowserContext() : null;
+      const page = await (context || browser).newPage();
       const setViewport = (v) => page.setViewport({ width: v.width, height: v.height, deviceScaleFactor: v.scale, isMobile: v.mobile, hasTouch: v.mobile });
       const features = (forced) => [
         { name: "prefers-color-scheme", value: theme },
@@ -23,8 +25,12 @@ async function launch(puppeteer, { executablePath, userDataDir, args }) {
       await setViewport(viewport);
       await page.emulateMediaFeatures(features(false));
       const events = createEvents(block);
-      listenCommon(page, events);
-      if (block) {
+      const cdp = auth ? await page.createCDPSession() : null;
+      if (auth) {
+        await cdp.send("Network.setBypassServiceWorker", { bypass: true });
+        await guardRequests(cdp, auth, events);
+      } else listenCommon(page, events);
+      if (!auth && block) {
         await page.setRequestInterception(true);
         page.on("request", (req) => {
           if (!block(req.url())) return req.continue();
@@ -33,15 +39,15 @@ async function launch(puppeteer, { executablePath, userDataDir, args }) {
         });
       }
       // Puppeteer's emulateMediaFeatures refuses forced-colors, so the protocol call carries the whole list.
-      let session = null;
+      let session = cdp;
       const forceColors = async (on) => {
         session ||= await page.createCDPSession();
         await session.send("Emulation.setEmulatedMedia", { features: features(on) });
       };
-      return wrapPage(page, events, { ...hooks, setViewport, forceColors });
+      return wrapPage(page, events, { ...hooks, setViewport, forceColors, auth, cdp, close: context ? () => context.close() : null });
     },
     async clean(origin) {
-      await cleanData(await home.createCDPSession(), origin);
+      if (home) await cleanData(await home.createCDPSession(), origin);
     },
     close: () => browser.close(),
   };

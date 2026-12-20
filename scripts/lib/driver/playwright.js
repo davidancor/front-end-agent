@@ -1,5 +1,6 @@
 // Playwright adapter. Takes the chromium launcher from playwright or playwright-core.
 const fs = require("fs");
+const { guardRequests } = require("./auth");
 const { createEvents } = require("./events");
 const { wrapPage, listenCommon, cleanData } = require("./page");
 
@@ -18,7 +19,9 @@ async function capture(cdp, path, fullPage, clip) {
     params.clip = { x: 0, y: 0, width: size.width, height: size.height, scale: 1 };
   }
   const { data } = await cdp.send("Page.captureScreenshot", params);
-  fs.writeFileSync(path, Buffer.from(data, "base64"));
+  const png = Buffer.from(data, "base64");
+  if (path) fs.writeFileSync(path, png);
+  return png;
 }
 
 // Playwright fixes mobile mode and scale when a context opens, and one launch must serve a phone and a
@@ -29,19 +32,23 @@ async function emulateDevice(cdp, v) {
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: v.mobile });
 }
 
-async function launch(chromium, { executablePath, userDataDir, args }) {
-  const context = await chromium.launchPersistentContext(userDataDir, { executablePath, headless: true, args, viewport: null });
-  const home = context.pages()[0] || (await context.newPage());
+async function launch(chromium, { executablePath, userDataDir, args, auth }) {
+  const options = { executablePath, headless: true, args };
+  const browser = auth ? await chromium.launch(options) : null;
+  const shared = auth ? null : await chromium.launchPersistentContext(userDataDir, { ...options, viewport: null });
+  const home = shared && (shared.pages()[0] || await shared.newPage());
   return {
     // reducedMotion opens the page as a visitor who set that preference, so it holds from the first request.
     async newPage({ viewport, theme, block, reducedMotion = false }) {
+      const context = shared || await browser.newContext({ viewport: null, serviceWorkers: "block" });
       const page = await context.newPage();
       const cdp = await context.newCDPSession(page);
       await emulateDevice(cdp, viewport);
       await page.emulateMedia({ colorScheme: theme, ...(reducedMotion ? { reducedMotion: "reduce" } : {}) });
       const events = createEvents(block);
-      listenCommon(page, events);
-      if (block) {
+      if (auth) await guardRequests(cdp, auth, events);
+      else listenCommon(page, events);
+      if (!auth && block) {
         await page.route("**/*", (route) => {
           if (!block(route.request().url())) return route.continue();
           events.countBlocked();
@@ -49,16 +56,17 @@ async function launch(chromium, { executablePath, userDataDir, args }) {
         });
       }
       return wrapPage(page, events, {
-        ...hooks,
+        ...hooks, auth, cdp,
+        close: auth ? () => context.close() : null,
         screenshot: (path, fullPage, clip) => capture(cdp, path, fullPage, clip),
         setViewport: (v) => emulateDevice(cdp, v),
         forceColors: (on) => page.emulateMedia({ forcedColors: on ? "active" : "none" }),
       });
     },
     async clean(origin) {
-      await cleanData(await context.newCDPSession(home), origin);
+      if (shared) await cleanData(await shared.newCDPSession(home), origin);
     },
-    close: () => context.close(),
+    close: () => (shared || browser).close(),
   };
 }
 

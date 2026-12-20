@@ -89,7 +89,12 @@ async function sweepControl(page, url, control) {
   }
 }
 
-async function runSweep({ browser, url, size, theme, block }) {
+function refuseSignedInSweep(auth) {
+  if (auth) throw new Error("--sweep is unavailable for signed-in capture.");
+}
+
+async function runSweep({ browser, url, size, theme, block, auth }) {
+  refuseSignedInSweep(auth);
   await browser.clean(new URL(url).origin);
   const page = await browser.newPage({ viewport: size.viewport, theme, block });
   const sweep = { url, size: size.name, controls: [], skipped: [] };
@@ -110,4 +115,4 @@ function writeSweep(runDir, sweep) {
   fs.writeFileSync(path.join(runDir, "sweep.json"), JSON.stringify(sweep, null, 2) + "\n");
 }
 
-module.exports = { runSweep, sweepUrl, writeSweep };
+module.exports = { refuseSignedInSweep, runSweep, sweepUrl, writeSweep };

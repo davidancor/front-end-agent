@@ -1,6 +1,8 @@
 // The page interface both adapters expose. The calls that differ between Playwright and Puppeteer
 // come in as hooks: waitIdle(page, ms), select(handle, value), setViewport(viewport), forceColors(on),
 // and an optional screenshot(path, fullPage, clip).
+const fs = require("fs");
+const { AUTH_FAILURE, assertTarget, restoreForNavigation } = require("./auth");
 const L = require("./locator");
 const F = require("../page-facts");
 
@@ -62,10 +64,65 @@ async function shootAtFirstPaint(page, loading, shoot) {
 
 function wrapPage(page, events, hooks) {
   const idle = (ms) => (ms ? hooks.waitIdle(page, ms).catch(() => {}) : null);
-  const shoot = (file) => (hooks.screenshot ? hooks.screenshot(file, false, null) : page.screenshot({ path: file }));
-  const goto = (url, { timeout = 60000 } = {}) => page.goto(url, { waitUntil: "load", timeout });
+  async function screenshot(file, { fullPage = false, clip = null } = {}) {
+    if (auth) await assertEvidence();
+    const path = auth ? undefined : file;
+    const png = hooks.screenshot
+      ? await hooks.screenshot(path, fullPage, clip)
+      : await page.screenshot(clip ? { path, clip } : { path, fullPage });
+    if (auth) {
+      await assertEvidence();
+      fs.writeFileSync(file, png);
+    }
+  }
+  const { auth, cdp } = hooks;
+  const goto = (url, { timeout = 60000 } = {}) => page.goto(url, { waitUntil: auth ? "domcontentloaded" : "load", timeout });
+
+  async function assertEvidence(wait = false) {
+    if (!auth) return;
+    const deadline = Date.now() + (wait ? PAINT_CAP_MS : 0);
+    do {
+      assertTarget(auth, page.url());
+      const proved = await page.evaluate(({ pathname, selector }) => {
+        return location.pathname === pathname && Boolean(document.querySelector(selector)?.checkVisibility({
+          visibilityProperty: true, opacityProperty: true,
+        }));
+      }, { pathname: auth.pathname, selector: auth.selector }).catch(() => false);
+      if (proved) {
+        assertTarget(auth, page.url());
+        return;
+      }
+      if (wait) await sleep(PAINT_POLL_MS);
+    } while (Date.now() < deadline);
+    throw new Error(AUTH_FAILURE);
+  }
+
+  async function authenticatedNavigation(target, navigate, { paintShot } = {}) {
+    assertTarget(auth, target);
+    const started = Date.now();
+    try {
+      const res = await restoreForNavigation(cdp, auth, () => checkedNavigation(page, navigate));
+      // The protected marker must be present before the first screenshot. Waiting for idle can miss loading states.
+      await assertEvidence(true);
+      const paint = paintShot && await page.evaluate(F.paintProbe);
+      if (paintShot) await screenshot(paintShot);
+      return {
+        status: res ? res.status() : null,
+        url: page.url(),
+        ...(paint && { paint: { shot: paintShot, shot_ms: Date.now() - started, state: paintState(paint), url: paint.url } }),
+      };
+    } catch {
+      throw new Error(AUTH_FAILURE);
+    }
+  }
+
+  const open = (url, options, checked) => {
+    const navigate = () => goto(url, options);
+    if (auth) return authenticatedNavigation(url, navigate, options);
+    return loaded(checked ? checkedNavigation(page, navigate) : navigate(), options);
+  };
   async function loaded(loading, { idleMs = 0, paintShot = null } = {}) {
-    const paint = paintShot && await shootAtFirstPaint(page, loading, () => shoot(paintShot)).catch(async (error) => {
+    const paint = paintShot && await shootAtFirstPaint(page, loading, () => screenshot(paintShot)).catch(async (error) => {
       await loading;
       throw error;
     });
@@ -74,9 +131,11 @@ function wrapPage(page, events, hooks) {
     return { status: res ? res.status() : null, url: page.url(), ...(paint && { paint: { shot: paintShot, ...paint } }) };
   }
   return {
-    goto: (url, options) => loaded(checkedNavigation(page, () => goto(url, options)), options),
-    gotoAllowingHttpErrors: (url, options) => loaded(goto(url, options), options),
+    goto: (url, options) => open(url, options, true),
+    gotoAllowingHttpErrors: (url, options) => open(url, options, false),
+    assertEvidence,
     async reload({ idleMs = 0, timeout = 60000 } = {}) {
+      if (auth) return authenticatedNavigation(page.url(), () => page.reload({ waitUntil: "domcontentloaded", timeout }));
       await checkedNavigation(page, () => page.reload({ waitUntil: "load", timeout }));
       await idle(idleMs);
     },
@@ -108,11 +167,11 @@ function wrapPage(page, events, hooks) {
     windowFacts: (cap) => page.evaluate(L.windowInPage, cap),
     evaluate: (fn, arg) => page.evaluate(fn, arg),
     evaluateOn: (handle, fn, arg) => handle.evaluate(fn, arg),
-    screenshot: (path, { fullPage = false, clip = null } = {}) => (hooks.screenshot ? hooks.screenshot(path, fullPage, clip) : page.screenshot(clip ? { path, clip } : { path, fullPage })),
+    screenshot,
     url: () => page.url(),
     drain: events.drain,
     blockedCount: events.blockedCount,
-    close: () => page.close(),
+    close: hooks.close || (() => page.close()),
   };
 }
 

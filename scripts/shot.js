@@ -5,25 +5,40 @@
 const fs = require("fs");
 const path = require("path");
 const { makeBlocker } = require("./lib/browser");
+const { AUTH_FLAGS, AUTH_ARGS, loadAuth, AUTH_FAILURE } = require("./lib/driver/auth");
 const { withDriver } = require("./lib/driver");
 
-const USAGE = "usage: node shot.js <url> <out.png> [--width 1280] [--selector sel] [--regex re] [--theme dark|light] [--viewport-only]";
+const USAGE = `usage: node shot.js <url> <out.png> [--width 1280] [--selector sel] [--regex re] [--theme dark|light] [--viewport-only] ${AUTH_ARGS}`;
 
 function readArgs(argv) {
-  const positional = argv.filter((a) => !a.startsWith("--"));
-  const opt = (name, def) => {
-    const i = argv.indexOf("--" + name);
-    return i === -1 ? def : argv[i + 1];
-  };
+  const positional = [];
+  const flags = {};
+  const values = ["width", "selector", "regex", "theme", ...AUTH_FLAGS];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const name = arg.slice(2);
+    if (name === "viewport-only") {
+      flags[name] = true;
+      continue;
+    }
+    if (!values.includes(name) || argv[i + 1] === undefined || argv[i + 1].startsWith("--")) throw new Error(USAGE);
+    flags[name] = argv[++i];
+  }
+  if (positional.length !== 2) throw new Error(USAGE);
   const [url, out] = positional;
   return {
     url,
     out,
-    width: Number(opt("width", "1280")),
-    selector: opt("selector", "body"),
-    regex: opt("regex", "."),
-    theme: opt("theme", "dark"),
-    fullPage: !argv.includes("--viewport-only"),
+    auth: loadAuth(flags, url),
+    width: Number(flags.width ?? "1280"),
+    selector: flags.selector ?? flags["expect-selector"] ?? "body",
+    regex: flags.regex ?? ".",
+    theme: flags.theme ?? "dark",
+    fullPage: !flags["viewport-only"],
   };
 }
 
@@ -35,7 +50,7 @@ function textOf(selector) {
 async function shoot(browser, a) {
   const page = await browser.newPage({ viewport: { width: a.width, height: 900, scale: 2, mobile: false }, theme: a.theme, block: makeBlocker(true) });
   const res = await page.goto(a.url, { timeout: 120000, idleMs: 120000 });
-  await new Promise((r) => setTimeout(r, 800));
+  if (!a.auth) await new Promise((r) => setTimeout(r, 800));
   const found = await page.evaluate(textOf, a.selector);
   const ok = found !== null && new RegExp(a.regex).test(found);
   fs.mkdirSync(path.dirname(path.resolve(a.out)), { recursive: true });
@@ -51,7 +66,14 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const { line, ok } = await withDriver({ driver: "playwright" }, (browser) => shoot(browser, a));
+  const { line, ok } = await withDriver({ driver: "playwright", auth: a.auth }, async (browser) => {
+    try {
+      return await shoot(browser, a);
+    } catch (error) {
+      if (a.auth) throw new Error(AUTH_FAILURE);
+      throw error;
+    }
+  });
   console.log(JSON.stringify(line));
   process.exitCode = ok ? 0 : 1;
 }

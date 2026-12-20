@@ -1,6 +1,8 @@
 // Reads the experience.js command line. Throws a plain Error with the usage problem.
-const USAGE = "usage: node experience.js <funnel.json | experience.json | folder> --base <url> --out <dir> [--repo <dir>] [--stage <id>] [--driver playwright|puppeteer] [--sizes phone,desktop] [--phone 375] [--desktop 1280] [--themes dark,light] [--block-analytics auto|on|off] [--sweep]";
-const VALUE_FLAGS = ["base", "out", "repo", "stage", "driver", "sizes", "phone", "desktop", "themes", "block-analytics"];
+const { AUTH_FLAGS, AUTH_ARGS, loadAuth } = require("./driver/auth");
+
+const USAGE = `usage: node experience.js <funnel.json | experience.json | folder> --base <url> --out <dir> [--repo <dir>] [--stage <id>] [--driver playwright|puppeteer] [--sizes phone,desktop] [--phone 375] [--desktop 1280] [--themes dark,light] [--block-analytics auto|on|off] [--sweep] ${AUTH_ARGS}`;
+const VALUE_FLAGS = ["base", "out", "repo", "stage", "driver", "sizes", "phone", "desktop", "themes", "block-analytics", ...AUTH_FLAGS];
 const SWITCH_FLAGS = ["sweep"];
 
 function listOf(value, allowed, flag) {
@@ -34,7 +36,7 @@ function parseArgs(argv) {
       continue;
     }
     if (!VALUE_FLAGS.includes(name)) throw new Error(`unknown flag ${argv[i]}\n${USAGE}`);
-    if (argv[i + 1] === undefined) throw new Error(`--${name} needs a value`);
+    if (argv[i + 1] === undefined || argv[i + 1].startsWith("--")) throw new Error(`--${name} needs a value`);
     flags[name] = argv[++i];
   }
   if (positional.length !== 1) throw new Error(USAGE);
@@ -54,6 +56,7 @@ function parseArgs(argv) {
   const themes = listOf(flags.themes || "dark,light", ["dark", "light"], "themes");
   return {
     input: positional[0],
+    auth: loadAuth(flags, flags.base),
     base: flags.base,
     out: flags.out,
     repo: flags.repo || null,

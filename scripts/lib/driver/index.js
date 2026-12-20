@@ -47,15 +47,27 @@ function projectChoice(repo) {
 // Opens one browser for the whole run and hands it to fn with the driver details.
 // A project tool that will not load or launch is replaced by the plugin's Playwright, and the
 // error text is kept. An error from fn itself is never a reason to switch tools.
-async function withDriver({ repo, driver }, fn) {
-  const run = (found) => withBrowser(found.adapter, (browser) => fn(browser, found));
+async function withDriver({ repo, driver, auth }, fn) {
+  const run = (found, use = fn) => {
+    const fixture = auth && new URL(auth.origin);
+    const port = fixture && (fixture.port || (fixture.protocol === "https:" ? "443" : "80"));
+    const adapter = auth ? {
+      launch: ({ args, ...opts }) => found.adapter.launch({
+        ...opts,
+        auth,
+        // Cover requests outside the instrumented tab, including popups and workers.
+        args: [...args, "--proxy-server=http://127.0.0.1:1", `--proxy-bypass-list=<-loopback>;${fixture.protocol}//${fixture.hostname}:${port}`],
+      }),
+    } : found.adapter;
+    return withBrowser(adapter, (browser) => use(browser, found));
+  };
   if (driver) return run(pluginTool(driver));
   const choice = repo ? projectChoice(repo) : null;
   if (!choice) return run(pluginTool("playwright"));
   let started = false;
   try {
     const found = load({ ...choice, dir: repo, from: "project" });
-    return await withBrowser(found.adapter, (browser) => {
+    return await run(found, (browser) => {
       started = true;
       return fn(browser, found);
     });

@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { collectFacts, scratchFacts, IDLE_MS } = require("./facts");
+const { AUTH_FAILURE } = require("./driver/auth");
 const F = require("./page-facts");
 const { execStep, shootFailure, makeContext } = require("./steps");
 const { totalsOf, budgetOf } = require("./ledger");
@@ -107,12 +108,15 @@ async function noteWindow(state, step, record) {
 }
 
 async function stepAndNote(state, step) {
+  state.where = step.id;
+  if (state.auth) await state.page.assertEvidence();
   const record = await execStep(state.ctx, step, {});
+  if (state.auth) await state.page.assertEvidence();
   state.steps.push(record);
   if (WINDOW_KINDS.has(step.do) && !record.skipped) await noteWindow(state, step, record);
 }
 
-async function walkSteps({ browser, exp, size, theme, base, runDir, block }, state) {
+async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth }, state) {
   const relDir = path.join(exp.name, `${size.name}-${theme}`);
   const url = new URL(exp.path, base).href;
   fs.mkdirSync(path.join(runDir, relDir), { recursive: true });
@@ -124,11 +128,19 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block }, sta
   state.facts = await collectFacts({ browser, page: state.page, url, size, theme, block, runDir, relDir, paint: { ...loaded.paint, shot } });
   const leading = exp.steps.findIndex((s) => s.do !== "setup");
   const split = leading === -1 ? exp.steps.length : leading;
-  for (const step of exp.steps.slice(0, split)) state.steps.push(await execStep(state.ctx, step, {}));
+  for (const step of exp.steps.slice(0, split)) {
+    state.where = step.id;
+    if (auth) await state.page.assertEvidence();
+    state.steps.push(await execStep(state.ctx, step, {}));
+    if (auth) await state.page.assertEvidence();
+  }
   state.where = "tab order and jump links";
   Object.assign(state.facts.page, await scratchFacts({ browser, url, size, theme, block }));
   state.where = "page passes";
-  Object.assign(state.facts.page, await pagePasses({ browser, url, size, theme, block }));
+  const passes = await pagePasses({ browser, url, size, theme, block });
+  if (auth && Object.values(passes).some((pass) => pass?.error === AUTH_FAILURE)) throw new Error(AUTH_FAILURE);
+  Object.assign(state.facts.page, passes);
+  if (auth) await state.page.assertEvidence();
   state.where = "steps";
   await noteWindow(state, { id: "arrive", window: "landing" }, {});
   state.candidates = await landingCandidates(state.page, size);
@@ -138,8 +150,8 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block }, sta
 async function failureOf(state, e) {
   return {
     step: e.stepId || state.where,
-    message: String(e.message).slice(0, MAX_MESSAGE_CHARS),
-    screenshot: state.ctx ? await shootFailure(state.ctx) : null,
+    message: state.auth ? AUTH_FAILURE : String(e.message).slice(0, MAX_MESSAGE_CHARS),
+    screenshot: !state.auth && state.ctx ? await shootFailure(state.ctx) : null,
   };
 }
 
@@ -171,7 +183,7 @@ function entryOf({ exp, size, theme }, state) {
 }
 
 async function runWalk(walk) {
-  const state = { page: null, ctx: null, facts: null, steps: [], windows: [], pending: zeroCost(), where: "open", error: null, candidates: null };
+  const state = { auth: walk.auth, page: null, ctx: null, facts: null, steps: [], windows: [], pending: zeroCost(), where: "open", error: null, candidates: null };
   try {
     await walkSteps(walk, state);
   } catch (e) {

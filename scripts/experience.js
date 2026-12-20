@@ -12,7 +12,7 @@ const { loadInput } = require("./lib/load");
 const { withDriver } = require("./lib/driver");
 const { shouldBlock, makeBlocker } = require("./lib/browser");
 const { runWalk } = require("./lib/walk");
-const { runSweep, sweepUrl, writeSweep } = require("./lib/sweep");
+const { refuseSignedInSweep, runSweep, sweepUrl, writeSweep } = require("./lib/sweep");
 const { buildLedger, writeLedger } = require("./lib/ledger");
 
 function makeRunId(now) {
@@ -25,7 +25,7 @@ function makeRunId(now) {
 async function sweepAfterWalks({ browser, opts, url, block }) {
   if (!opts.sweep) return {};
   try {
-    return { sweep: await runSweep({ browser, url, ...opts.sweep, block }) };
+    return { sweep: await runSweep({ browser, url, ...opts.sweep, block, auth: opts.auth }) };
   } catch (e) {
     return { sweepError: e };
   }
@@ -33,6 +33,7 @@ async function sweepAfterWalks({ browser, opts, url, block }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.sweep) refuseSignedInSweep(opts.auth);
   const { experiences, problems } = loadInput(opts.input, { stage: opts.stage });
   if (problems.length) throw new Error(problems.join("\n"));
   const url = opts.sweep ? sweepUrl(experiences, opts.base) : null;
@@ -43,12 +44,12 @@ async function main() {
   fs.mkdirSync(runDir, { recursive: true });
 
   const block = makeBlocker(shouldBlock(opts.base, opts.blockMode));
-  const { entries, sweep, sweepError, driver } = await withDriver({ repo: opts.repo, driver: opts.driver }, async (browser, { adapter, info }) => {
+  const { entries, sweep, sweepError, driver } = await withDriver({ repo: opts.repo, driver: opts.driver, auth: opts.auth }, async (browser, { adapter, info }) => {
     const walked = [];
     for (const { experience } of experiences) {
       for (const size of opts.sizes) {
         for (const theme of opts.themes) {
-          const entry = await runWalk({ browser, exp: experience, size, theme, base: opts.base, runDir, block });
+          const entry = await runWalk({ browser, exp: experience, size, theme, base: opts.base, runDir, block, auth: opts.auth });
           if (entry.error) console.error(`${entry.name} ${size.name}-${theme}: failed at step ${entry.error.step}: ${entry.error.message}`);
           walked.push(entry);
         }
