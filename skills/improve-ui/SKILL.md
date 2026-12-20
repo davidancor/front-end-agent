@@ -1,18 +1,24 @@
 ---
 name: improve-ui
-description: "Use when asked to review, audit, critique, or \"suggest ways to improve\" a page, a funnel, or a site, or when a page \"is not converting\". Reads the repo's saved funnel map, pulls the visitor data per stage and per page, walks the stage window by window as each visitor type, walks the rivals as the same visitors, reads every window, runs the method steps and six lenses, ranks the suggestions on one funnel board, and writes the evidence hand-off for the conversion decision. Read-only on product source. Hands the picked problems to `design` for mockups."
+description: "Use when asked to review, audit, critique, or \"suggest ways to improve\" a page, a funnel, or a site, or when a page \"is not converting\". Reads the repo's saved funnel map, pulls the visitor data per stage and per page, walks the stage window by window as each visitor type, walks public rivals or checks signed-in app fixtures, reads every window, runs the method steps and six lenses, ranks the suggestions on one funnel board, and writes the evidence hand-off for the conversion decision. Read-only on product source. Hands the picked problems to `design` for mockups."
 license: MIT
 compatibility: "Requires Node.js 22.12+, Chromium, and jq for review evidence."
 metadata:
   author: "David Ancor"
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # improve-ui
 
 Resolve `FRONT_END_ROOT` before running commands. Use the checkout two levels above this `SKILL.md` directory if it contains `scripts/package.json`. When the skill was copied by an installer, use the retained front-end-agent checkout. Set `FRONT_END_ROOT` to that absolute path and run commands from the project under review.
 
-One review of one funnel. The data says where it hurts. The walk shows why, one window at a time. The rivals show what else is possible. Every suggestion ties to one stage, one window, and one number.
+One review of one funnel. The data says where it hurts. The walk shows why, one window at a time. Public rivals show what else is possible. Signed-in app fixtures prove whether the task works. Every suggestion ties to one stage, one window, and one number.
+
+## Signed-in apps
+
+For `surface: "app"`, use the [app evidence gate](references/app-evidence.md) in place of steps 1 through 5.
+Continue at step 6 with the verified app windows. Use the same visitor pass, six lenses, ranking, board, and handoff.
+Apply the built-in layout lens to every app window. Use the project's design guide for its tokens and interaction states.
 
 ## Steps
 
@@ -30,7 +36,7 @@ node "${FRONT_END_ROOT}/scripts/experience.js" "<funnel.json>" --stage "<stage i
 
 5. **Walk the rivals.** Follow `references`, section "Walk the rivals". Each rival runs as the same visitors, with the same window names, into `<run-dir>/rivals/`.
 6. **Read every window.** Read [visitor.md](visitor.md) and run it on every window, ours and the rivals', before any lens. It writes the visitor's question per window to `windows.json`, and findings by body: `hands`, `eyes`, `brain`. Write them in the shape below.
-7. **Find the problems.** Write the five method outputs under `<run-dir>/methods/`. Load `better-layout` and follow it before the lenses. That load is required. Then read the six lenses in [lenses/](lenses/) against the run folder and apply their rules. The layout lens `lenses/layout.md` is required on every window. Look at the screenshots, do not only read the numbers. The ledger is large. Never read it whole. Pull the fields a lens names with `jq` or a short script. The five outputs:
+7. **Find the problems.** Write the five method outputs under `<run-dir>/methods/`. For public reviews, load `better-layout` and follow it before the lenses. That load is required. Then read the six lenses in [lenses/](lenses/) against the run folder and apply their rules. The layout lens `lenses/layout.md` is required on every window. Look at the screenshots, do not only read the numbers. The ledger is large. Never read it whole. Pull the fields a lens names with `jq` or a short script. The five outputs:
    - the error table: one row per input and bad value, by the four checks in `lenses/errors.md`. Method `error-handling-ux`
    - the state diagram: states, events, and transitions of each stateful control. Method `state-machine`. Two checks run on every diagram, one finding each, body `brain`:
      - No impossible state. Two states that cannot both hold, such as loading and error at once, must never show together. Open the step `screenshot` taken after the page settles and look for a busy cue and an error in one frame. Search the page source for two flags that can both be true, where one `status` value could not. Cite the shot, and the file when the source shows the flags.
@@ -52,7 +58,7 @@ It prints one JSON line, `{ok, count, problems}`, and exits 2 when the file is n
 node "${FRONT_END_ROOT}/scripts/map-page.js" "<run-dir>" --funnels "<funnels dir>" --customer "<funnels dir>/customer.json" --findings "<run-dir>/findings.json" --headline "<the top finding in one sentence>" --open
 ```
 
-It writes `board.html`, the journey page with the findings on it, and prints its file URL. Ask one line: answer with the codes to fix.
+Omit `--open` for headless runs. It writes `board.html`, the journey page with the findings on it, and prints its file URL. Ask one line: answer with the codes to fix.
 
 9. **Save.** On the user's word, save the approved experiences and the new baselines, by "The save" in the `funnels` skill.
 10. **Hand off.** Write `<run-dir>/handoff.json` for the conversion decision: `{ "schema_version", "brand", "brand_pack", "funnel", "funnel_file", "stage", "run_dir", "stage_data": "stage-data.json", "ledgers": [our ledger and each rival ledger], "windows": "windows.json", "findings": "findings.json", "picked" }`. `schema_version` is `1`. `brand_pack` is the absolute path of the brand pack file the `brand` skill resolved. `funnel_file` is the absolute path of the funnel file this run walked. `picked` is the list of codes the user picked at step 8, such as `["F1", "F3"]`, and is empty when none was picked. `run_dir`, `brand_pack`, and `funnel_file` are absolute. Every other path is relative to `run_dir`. Then check the file and fix every problem it lists:
@@ -110,5 +116,5 @@ The funnel board is the report. Under it, in chat, write five lines at most:
 - A finding that hurts none of the three bodies is deleted.
 - Accessibility findings are in. The ledger holds the axe results and the tab order.
 - No limit on the number of findings. The board leads with the top five.
-- Rivals are walked before any pick, at step 5. Mobbin screens come in `design`, for the picked problems only.
+- Public rivals are walked before any pick, at step 5. Mobbin screens come in `design`, for the picked problems only.
 - A review asked through `better-ui` or `design` lands here first.

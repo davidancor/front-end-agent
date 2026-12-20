@@ -1,6 +1,6 @@
 # Front End Agent
 
-Version 0.9.0 ships 14 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
+Version 0.10.0 ships 15 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
 
 ## Install
 
@@ -50,7 +50,7 @@ Restart Gemini CLI and use `/skills list` to see the skills. Start by requesting
 To install a subset, select the skill names and the clients you use. Keep the checkout from the first step for the scripts and shared references.
 
 ```sh
-npx skills add davidancor/front-end-agent --skill brand funnels improve-ui verify-ui
+npx skills add davidancor/front-end-agent --skill brand funnels improve-ui product-ux verify-ui
 ```
 
 The installer also accepts the local checkout as its source. [Skills installer reference](https://github.com/vercel-labs/skills)
@@ -67,6 +67,8 @@ The `brand` and `kit` skills look for the registry in this order:
 
 Resolve the project with `brand`. Use `funnels` to save your journeys and browser walks in a project skill such as `verify-acme`. A named review runs `improve-ui`, which generates a board and `handoff.json` under `.verify/front-end/`. Use `design` to mock up selected changes, `kit` to maintain the tokens, and `verify-ui` to rerun saved walks and capture proof. See the [synthetic journey example](skills/funnels/journey-page.md) for the report format.
 
+Use `product-ux` to ask whether a signed-in member can finish a named task. Start with the project's local verification fixtures. The review requires proof for empty, loading, populated, and recoverable-error states before it ranks findings on the shared board.
+
 ## Skills
 
 | Original skill | Use it to |
@@ -76,6 +78,7 @@ Resolve the project with `brand`. Use `funnels` to save your journeys and browse
 | [design](skills/design/SKILL.md) | Choose a visual direction and compare mockups |
 | [funnels](skills/funnels/SKILL.md) | Map journeys and define runnable walks |
 | [kit](skills/kit/SKILL.md) | Build and audit a design kit |
+| [product-ux](skills/product-ux/SKILL.md) | Prove a signed-in member can complete a named task |
 | [references](skills/references/SKILL.md) | Gather examples and compare rival journeys |
 | [teardown](skills/teardown/SKILL.md) | Compare the copy and layout of named pages |
 | [verify-ui](skills/verify-ui/SKILL.md) | Rerun browser walks and prove a UI change |

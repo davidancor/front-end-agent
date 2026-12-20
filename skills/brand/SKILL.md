@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires local filesystem access to the brand registry and project."
 metadata:
   author: "David Ancor"
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # brand

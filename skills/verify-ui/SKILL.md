@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+ and Chromium."
 metadata:
   author: "David Ancor"
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # verify-ui
@@ -48,6 +48,23 @@ node "${FRONT_END_ROOT}/scripts/shot.js" "<url>" "<repo>/.verify/front-end/<YYYY
 8. Append one line per capture to `<repo>/.verify/front-end/<date>/log.md`: time, url, selector, regex, found, ok, png path.
 9. Show the user one page with the screenshots side by side, built with `scripts/pick-page.py --prompt "ship or fix"`, opened in Chrome.
 10. Before reporting completion, open the screenshots and confirm the DOM assertion passed in both viewports.
+
+## Signed-in app replay
+
+For an app review, use the project guide and [app evidence gate](../improve-ui/references/app-evidence.md).
+Use that gate and the commands below for the walk comparison and capture in steps 4 and 6.
+Replay the same task, fixture states, driver, viewport dimensions, and theme.
+Use the same origin and workspace proof before every protected screenshot.
+
+```sh
+node "${FRONT_END_ROOT}/scripts/shot.js" "<url>" "<out.png>" --width 375 --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>" --selector "<assertion selector>" --regex "<expected text>"
+node "${FRONT_END_ROOT}/scripts/window-diff.js" "<before>" "<after>" --app --expected "<experiences directory>"
+```
+
+Capture both 1280 and 375 at dark 2x. The expected directory lists all four state experiences for this task.
+Reject missing, duplicate, failed, or drifted pairs, and increases in any independent cost.
+Match saved outcomes and state exits before accepting any cost comparison.
+For headless proof, save the comparison page and inspect it locally with a headless browser. Keep the screenshot assertions.
 
 ## Static HTML
 

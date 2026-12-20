@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 
-ORIGINAL = frozenset("boardui brand design funnels kit references teardown verify-ui".split())
+ORIGINAL = frozenset("boardui brand design funnels kit product-ux references teardown verify-ui".split())
 ADAPTED = frozenset("improve-ui better-ui better-writing break explain-interface variant".split())
 OPTIONAL = frozenset(
     "create-design-md better-accessibility better-colors better-layout better-typography "
@@ -191,12 +191,13 @@ def manifest_version(files, problems):
         f"{market_path} metadata": metadata if isinstance(metadata, dict) else {},
         f"{market_path} plugin": entry,
     }
+    inventory = f"{len(SKILLS)} skills and 1 agent"
     for path, doc in declarations.items():
         if doc.get("version") != version:
             problems.append(f"{path}: version must match {plugin_path}")
         description = doc.get("description", "")
-        if not isinstance(description, str) or not re.search(r"\b14 skills and 1 agent\b", description):
-            problems.append(f"{path}: description must advertise 14 skills and 1 agent")
+        if not isinstance(description, str) or not re.search(rf"\b{inventory}\b", description):
+            problems.append(f"{path}: description must advertise {inventory}")
     return version
 
 

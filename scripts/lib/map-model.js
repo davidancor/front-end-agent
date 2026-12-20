@@ -1,6 +1,7 @@
 // Joins the run folder, the funnel files, and the findings into the journeys the page shows.
 // Effort is summed over the dark-theme walks. Every plain word comes from journey-words.js.
 const W = require("./journey-words");
+const { appCohort, cohortProblem } = require("./contracts");
 
 const MIN_BAR_PERCENT = 2;
 const SIZES = ["phone", "desktop"];
@@ -69,10 +70,13 @@ function walkView(name, entries) {
   };
 }
 
-function dropAfter(data, stage, next) {
+function dropAfter(name, data, stage, next, options) {
   if (!next) return null;
   const d = data && (data.drop_off || []).find((x) => x.from === stage.id && x.to === next.id);
-  if (d && typeof d.value === "number") return { left: Math.round(d.value * 100), why: d.why || "" };
+  if (d && typeof d.value === "number") {
+    const why = appCohort(data, options) && cohortProblem(name, data, d, options.evidence);
+    return why ? { left: null, why } : { left: Math.round(d.value * 100), why: d.why || "" };
+  }
   return { left: null, why: (d && d.why) || "There are no numbers for this." };
 }
 
@@ -104,7 +108,7 @@ function stageCard({ stage, index, funnel, data, ctx }) {
     desktop: costLine(entries, "desktop", ownTotals),
     ...hurtsOf(entries, names),
     findings: findings.map((f) => ({ code: f.code, problem: f.problem })),
-    after: dropAfter(data, stage, funnel.stages[index + 1]),
+    after: dropAfter(funnel.name, data, stage, funnel.stages[index + 1], ctx.cohort),
   };
 }
 
@@ -149,9 +153,9 @@ function technicalOf(ledger) {
   }));
 }
 
-function buildModel({ ledger, stageData, funnels, findings }) {
+function buildModel({ ledger, stageData, funnels, findings, app, evidence }) {
   const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
-  const ctx = { ledger, stageData, findings };
+  const ctx = { ledger, stageData, findings, cohort: { app, evidence } };
   const sources = Object.values((stageData && stageData.funnels) || {}).flatMap((f) => (f.stages || []).flatMap((s) => (s.observations || []).map((o) => o.source))).filter(Boolean);
   const labels = Object.fromEntries(ordered.flatMap((f) => f.stages.map((s) => [`${f.name}/${s.id}`, s.label || s.id])));
   return {

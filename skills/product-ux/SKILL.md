@@ -1,0 +1,20 @@
+---
+name: product-ux
+description: "Review whether a signed-in member can finish a named task in a protected app workspace. Use for authenticated workflow reviews, such as verifying a connection, deciding a waiting version, or building a deck."
+license: MIT
+compatibility: "Requires Node.js 22.12+, Chromium, and a project verification skill with disposable local fixtures."
+metadata:
+  author: "David Ancor"
+  version: "0.10.0"
+---
+
+# product-ux
+
+1. Resolve the project and customer through [brand](../brand/SKILL.md). Take the task from the request and the actor, route, fixture, and expected exit from the project's verification guide.
+2. Read the feature map and its linked behavioral record. Establish what proves completion for the selected workspace and object. Use the saved result after reload when the task persists data.
+3. Pass the task to [improve-ui](../improve-ui/SKILL.md#signed-in-apps) with `surface: "app"`. Use its evidence gate, lenses, ranking, board, and handoff. Report the blocker if any required proof is missing.
+4. Run `check-handoff.js --app` on the handoff file. For numeric loss, pass the board's trusted aggregate file with `--cohort-evidence`. See the [app evidence commands](../improve-ui/references/app-evidence.md#prove-the-app-task-before-scoring).
+
+Public page and conversion reviews start with [improve-ui](../improve-ui/SKILL.md). To check a selected fix, use [verify-ui](../verify-ui/SKILL.md).
+
+For skill evaluation, use the [paired prompts and rubric](evals/README.md).

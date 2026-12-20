@@ -63,9 +63,85 @@ function smallSampleProblems(data) {
     .map(({ where, count }) => `${where} counts ${count}, under ${SMALL_SAMPLE}, so its note must say "${SMALL_SAMPLE_NOTE}"`);
 }
 
-function stageDataProblems(data) {
+const APP_UNITS = new Map([
+  ["file:oaf-tenant-api", "workspaces"],
+  ["file:c1v-project-records", "projects"],
+]);
+const DAY_MS = 86400000;
+
+// The caller selects a trusted app export. The file holds one aggregate per funnel and transition.
+function readCohortEvidence(file) {
+  const { data } = readJson(file);
+  return Array.isArray(data) ? { raw: path.basename(file), records: data } : undefined;
+}
+
+function appCohort(funnel, { app, evidence }) {
+  return app || evidence || funnel?.stages?.some((stage) => stage.observations?.some((o) => APP_UNITS.has(o.source)));
+}
+
+function dateMs(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const ms = Date.parse(date);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms : NaN;
+}
+
+function sameDates(a, b) {
+  return isObject(a) && isObject(b) && Object.keys(a).length === 2 && Object.keys(b).length === 2 &&
+    a.start === b.start && a.end === b.end && dateMs(a.start) <= dateMs(a.end);
+}
+
+function cohortProblem(name, funnel, drop, evidence) {
+  const { from, to, value } = drop;
+  const starts = funnel.stages.filter((s) => s.id === from);
+  const ends = funnel.stages.filter((s) => s.id === to);
+  if (starts.length !== 1 || ends.length !== 1 || funnel.stages.indexOf(ends[0]) !== funnel.stages.indexOf(starts[0]) + 1) {
+    return "Expected consecutive, unique cohort stages.";
+  }
+  if (funnel.drop_off.filter((d) => d.from === from && d.to === to).length !== 1) return "Expected one drop-off claim for these stages.";
+  if (starts[0].observations?.length !== 1 || ends[0].observations?.length !== 1) return "Expected one observation at each cohort stage.";
+  const [start] = starts[0].observations;
+  const [end] = ends[0].observations;
+  if (!APP_UNITS.has(start.source) || start.source !== end.source) return "Expected the same app records source at both stages.";
+  if (start.unit !== APP_UNITS.get(start.source) || start.unit !== end.unit) return "Expected the same eligible entity unit at both stages.";
+  if (!sameDates(start.period, end.period)) return "Expected identical, valid entry dates at both stages.";
+  if (!evidence || !Array.isArray(evidence.records) || !evidence.raw || start.raw !== evidence.raw || end.raw !== evidence.raw) {
+    return "Both observations must reference the trusted aggregate evidence file.";
+  }
+  const records = evidence.records.filter((r) => isObject(r) && r.funnel === name && r.from === from && r.to === to);
+  if (records.length !== 1) return "Expected one aggregate evidence record for these stages.";
+  const { funnel: _funnel, from: _from, to: _to, source, unit, period, follow_up_days, cutoff, entered, completed, method, ...extra } = records[0];
+  if (Object.keys(extra).length || method !== "ordered-unique-eligible-subset") {
+    return "Expected an aggregate attestation of an ordered unique subset of eligible entrants.";
+  }
+  if (source !== start.source || unit !== start.unit || !sameDates(period, start.period)) {
+    return "Aggregate evidence must match the observation source, unit and entry dates.";
+  }
+  // Entry dates are inclusive UTC dates. The cutoff is exclusive at midnight UTC.
+  if (!Number.isSafeInteger(follow_up_days) || follow_up_days < 1 ||
+      !(dateMs(period.end) + (follow_up_days + 1) * DAY_MS <= dateMs(cutoff))) {
+    return "The cutoff must allow the full follow-up for every entrant.";
+  }
+  if (!Number.isSafeInteger(entered) || !Number.isSafeInteger(completed) || entered <= 0 || completed < 0 ||
+      completed > entered || start.count !== entered || end.count !== completed) {
+    return "Aggregate evidence must match eligible counts and have a positive denominator.";
+  }
+  if (value !== (entered - completed) / entered) return "The claimed loss does not match the verified cohort counts.";
+  return null;
+}
+
+function stageDataProblems(data, options = {}) {
   const found = schemaProblems("stage-data", data);
-  return found.length ? found : smallSampleProblems(data);
+  if (found.length) return found;
+  const problems = smallSampleProblems(data);
+  for (const [name, funnel] of Object.entries(data.funnels)) {
+    if (!appCohort(funnel, options)) continue;
+    funnel.drop_off.forEach((drop, index) => {
+      if (drop.value === null) return;
+      const why = cohortProblem(name, funnel, drop, options.evidence);
+      if (why) problems.push(`/funnels/${name}/drop_off/${index}: ${why}`);
+    });
+  }
+  return problems;
 }
 
 // Findings file
@@ -122,10 +198,10 @@ function pickedProblems(handoff, list) {
 }
 
 // The stage data and the findings are read as the cro plugin reads them, so a file that fails its schema fails the handoff.
-function contentProblems(handoff, runDir) {
+function contentProblems(handoff, runDir, options) {
   const problems = [];
   const stageData = runJson(handoff, runDir, "stage_data", problems);
-  if (stageData) problems.push(...prefixed("stage_data", stageDataProblems(stageData.data)));
+  if (stageData) problems.push(...prefixed("stage_data", stageDataProblems(stageData.data, options)));
   const findings = runJson(handoff, runDir, "findings", problems);
   if (findings) problems.push(...prefixed("findings", findingsProblems(findings.data)));
   const list = findings && findingsOf(findings.data);
@@ -133,7 +209,7 @@ function contentProblems(handoff, runDir) {
   return { problems, count: list ? list.length : 0 };
 }
 
-function checkHandoff(file) {
+function checkHandoff(file, { app, cohortFile } = {}) {
   const { data, problems } = readJson(file);
   if (problems) return result(problems);
   const found = schemaProblems("handoff", data);
@@ -142,8 +218,14 @@ function checkHandoff(file) {
   if (!runDir) return result(found);
   if (!fs.existsSync(runDir) || !fs.statSync(runDir).isDirectory()) return result([...found, `run_dir ${runDir} is not a folder`]);
   if (!sameFolder(runDir, path.dirname(file))) found.push(`run_dir is ${runDir}, but this file is in ${path.dirname(path.resolve(file))}`);
-  const content = contentProblems(data, runDir);
+  const content = contentProblems(data, runDir, {
+    app: app || Boolean(cohortFile),
+    evidence: cohortFile ? readCohortEvidence(cohortFile) : undefined,
+  });
   return result([...found, ...missingFiles(data, runDir), ...missingAbsolute(data), ...content.problems], content.count);
 }
 
-module.exports = { SMALL_SAMPLE, SMALL_SAMPLE_NOTE, findingsProblems, stageDataProblems, checkFindings, checkHandoff };
+module.exports = {
+  SMALL_SAMPLE, SMALL_SAMPLE_NOTE, findingsProblems, stageDataProblems, checkFindings, checkHandoff,
+  readCohortEvidence, appCohort, cohortProblem,
+};

@@ -41,7 +41,14 @@ Write every number into one file, `<run-dir>/stage-data.json`. One entry per fun
 
 `doors` is the site's landing pages, ranked, from the GA4 file. `by_path` splits a stage's count across its `paths`. `raw` names the saved answer in the run folder, so every number traces to a file.
 
-Fill `drop_off` yourself, for each pair of neighbor stages. `value` is the share lost, as a fraction from 0 to 1: 4 starts and 2 submits give 0.5. Give a value only when both numbers have the same source, the same unit, and the same dates. Else write `null` and say why in a few words. A funnel with no entry shows "no visitor data" on the map.
+Fill `drop_off` for each pair of neighboring stages. `value` is `1 - completed / entered`.
+For a numeric result, require the same source, the same unit, and the same dates.
+The app stage-data validator checks these fields against trusted aggregate evidence.
+Verify cohort membership separately. Require a positive denominator and prove completions are an ordered subset of eligible entrants.
+For missing or incompatible evidence, write `"value": null` and give the reason in `why`.
+A funnel with no entry shows "no visitor data" on the map.
+
+Keep wait samples and latency percentiles in a separate evidence file. Stage rows carry counts.
 
 ## Rules
 

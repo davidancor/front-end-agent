@@ -1,5 +1,5 @@
 // Builds the journey page from a run folder, or the funnel board when findings are given.
-// node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--open]
+// See USAGE for the command line. --cohort-evidence is an explicit trust decision by the caller.
 // Stdout is one JSON line: out, funnels, stages, findings, and a file URL if --open was supplied.
 const fs = require("fs");
 const path = require("path");
@@ -8,9 +8,10 @@ const { buildModel } = require("./lib/map-model");
 const { renderPage } = require("./lib/map-render");
 const { windowsModel } = require("./lib/map-windows");
 const { BODIES } = require("./lib/journey-words");
+const { readCohortEvidence } = require("./lib/contracts");
 
-const USAGE = "usage: node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--open]";
-const VALUE_FLAGS = ["funnels", "customer", "headline", "findings", "title"];
+const USAGE = "usage: node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--app] [--cohort-evidence <trusted-file>] [--open]";
+const VALUE_FLAGS = ["funnels", "customer", "headline", "findings", "title", "cohort-evidence"];
 const CUSTOMER_LINES = 60;
 const FINDING_FIELDS = ["body", "method"];
 
@@ -23,7 +24,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = argv[i].slice(2);
-    if (name === "open") flags.open = true;
+    if (name === "open" || name === "app") flags[name] = true;
     else if (VALUE_FLAGS.includes(name) && argv[i + 1] !== undefined) flags[name] = argv[++i];
     else throw new Error(`${argv[i]} is not a flag with a value\n${USAGE}`);
   }
@@ -77,11 +78,14 @@ function main() {
   const dataFile = path.join(args.runDir, "stage-data.json");
   const findings = readFindings(args.findings);
   const funnels = readFunnels(path.resolve(args.funnels));
+  const cohortFile = args["cohort-evidence"];
   const model = buildModel({
     ledger: readJson(ledgerFile),
     stageData: fs.existsSync(dataFile) ? readJson(dataFile) : null,
     funnels,
     findings: findings || [],
+    app: args.app || Boolean(cohortFile),
+    evidence: cohortFile ? readCohortEvidence(cohortFile) : undefined,
   });
   const windows = windowsModel({ ledger: readJson(ledgerFile), findings: findings || [], runDir: args.runDir });
   const title = args.title || "The customer journey";

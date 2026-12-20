@@ -37,6 +37,16 @@ def test_release_catalog(catalog):
     assert CHECK["skill_problems"](catalog) == []
 
 
+def test_product_ux_is_an_original_release_skill(catalog):
+    path = "skills/product-ux/SKILL.md"
+    assert "product-ux" in CHECK["ORIGINAL"]
+    assert path in catalog
+    assert json.loads(catalog[".claude-plugin/plugin.json"])["version"] == "0.10.0"
+    del catalog[path]
+    assert any("product-ux" in error for error in result(catalog, "RC9"))
+    assert f"{path}: missing" in result(catalog, "RC10")
+
+
 @pytest.mark.parametrize(("source", "expected"), [
     ('description: Plain description: with colon', "mapping values are not allowed"),
     ('description: "One"\ndescription: "Two"', "duplicate frontmatter key"),
