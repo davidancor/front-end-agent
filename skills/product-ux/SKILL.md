@@ -22,6 +22,7 @@ For each state, link the phone and desktop evidence and name the exit. Identify 
 For a failed step, quote the visible instruction and the recovery control's label.
 Check what that control actually does. Flag any extra work the message leaves out, such as signing in again.
 Report a successful retry separately from how easily a member can find it.
+When filtering a list, check the active tab and a matching record after navigation settles and after reload.
 Report missing or ambiguous evidence explicitly. A centered screenshot cannot establish what appeared on first paint.
 
 Include the result of the expired session check and the event inspection for this task.
