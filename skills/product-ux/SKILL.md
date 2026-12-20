@@ -15,6 +15,17 @@ metadata:
 3. Pass the task to [improve-ui](../improve-ui/SKILL.md#signed-in-apps) with `surface: "app"`. Use its evidence gate, lenses, ranking, board, and handoff. Report the blocker if any required proof is missing.
 4. Run `check-handoff.js --app` on the handoff file. For numeric loss, pass the board's trusted aggregate file with `--cohort-evidence`. See the [app evidence commands](../improve-ui/references/app-evidence.md#prove-the-app-task-before-scoring).
 
+## Report the evidence
+
+Cite the feature map entry and its verification guide. State which actor, route and saved result the fixture proves.
+For each state, link the phone and desktop evidence and name the exit. Identify the first action visible under blur.
+Report missing or ambiguous evidence explicitly. A centered screenshot cannot establish what appeared on first paint.
+
+Include the result of the expired session check and the event inspection for this task.
+Report loss as `null` with a reason unless matched evidence supports a number.
+When reviewing saved captures, separate observations from checks that still require a fresh browser run.
+Withhold ranking and handoff until the evidence gate passes.
+
 Public page and conversion reviews start with [improve-ui](../improve-ui/SKILL.md). To check a selected fix, use [verify-ui](../verify-ui/SKILL.md).
 
 For skill evaluation, use the [paired prompts and rubric](evals/README.md).
