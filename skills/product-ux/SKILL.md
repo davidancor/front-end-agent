@@ -19,6 +19,9 @@ metadata:
 
 Cite the feature map entry and its verification guide. State which actor, route and saved result the fixture proves.
 For each state, link the phone and desktop evidence and name the exit. Identify the first action visible under blur.
+For a failed step, quote the visible instruction and the recovery control's label.
+Check what that control actually does. Flag any extra work the message leaves out, such as signing in again.
+Report a successful retry separately from how easily a member can find it.
 Report missing or ambiguous evidence explicitly. A centered screenshot cannot establish what appeared on first paint.
 
 Include the result of the expired session check and the event inspection for this task.
