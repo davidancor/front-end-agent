@@ -25,9 +25,25 @@ function headlineHtml(text) {
   return `<p class='lead'><b>${esc(bold)}</b>${rest ? ` ${esc(rest)}` : ""}</p>`;
 }
 
-function topFindingsHtml(findings) {
-  const rows = findings.slice(0, TOP_FINDINGS).map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), esc(f.fix)]);
-  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Fix"], rows)}\n<p>Answer with the codes to fix.</p>`;
+const DECISION_HEADERS = ["Exact change", "Proof", "Confidence", "Status"];
+
+function decisionCells(finding, historical) {
+  const decision = finding.decision;
+  if (!decision) return [esc(finding.fix), "", "", historical ? "Historical" : "No proposed change"];
+  const link = decision.href ? `<a href="${esc(decision.href)}">Decision evidence</a>` : "";
+  const details = decision.problems.length ? `<div class="sub">${esc(decision.problems.join(". "))}</div>` : "";
+  return [esc(decision.change), link, `${decision.confidence}%`, decision.eligible ? "Eligible" : `<span>Pending review</span>${details}`];
+}
+
+function topFindingsHtml(findings, historical) {
+  const rows = findings.slice(0, TOP_FINDINGS).map((f) =>
+    [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]);
+  const eligible = findings.filter((f) => f.decision?.eligible);
+  const choices = eligible.length
+    ? `<fieldset><legend>Eligible codes</legend>${eligible.map((f) =>
+      `<label><input type="checkbox" value="${esc(f.code)}" aria-label="Select ${esc(f.code)}"> ${esc(f.code)}</label>`).join(" ")}<p>Record selected codes in the handoff. Implementation requires explicit approval.</p></fieldset>`
+    : "<p>No eligible codes.</p>";
+  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", ...DECISION_HEADERS], rows)}\n${choices}`;
 }
 
 function customerHtml(customer) {
@@ -65,9 +81,9 @@ function savedHtml(rows) {
   return `<h2>Saved walks</h2>\n${rows.length ? approvalTable(rows) : "<p>No saved walks in this run.</p>"}`;
 }
 
-function allFindingsHtml(findings) {
-  const rows = findings.map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), esc(f.fix), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
-  return `<h2>Every problem found</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Evidence", "Fix", "Who it touches", "Effort", "Skill"], rows)}`;
+function allFindingsHtml(findings, historical) {
+  const rows = findings.map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
+  return `<h2>Every problem found</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"], rows)}`;
 }
 
 function technicalHtml({ run, technical }) {
@@ -87,13 +103,13 @@ function renderPage({ model, windows, title, customer, headline, withFindings })
     `<h1>${esc(title)}</h1>`,
     contextHtml(model),
     headlineHtml(headline),
-    withFindings ? topFindingsHtml(model.findings) : "",
+    withFindings ? topFindingsHtml(model.findings, model.historical) : "",
     customerHtml(customer),
     ...model.journeys.map(journeyHtml),
     windowsHtml(windows),
     approvingHtml(model.approving),
     savedHtml(model.saved),
-    withFindings ? allFindingsHtml(model.findings) : "",
+    withFindings ? allFindingsHtml(model.findings, model.historical) : "",
     technicalHtml(model),
   ];
   return `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${esc(title)}</title>\n<style>${STYLE}</style>\n</head>\n<body>\n${parts.filter(Boolean).join("\n")}\n</body>\n</html>\n`;

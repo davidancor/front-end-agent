@@ -8,7 +8,7 @@ const { buildModel } = require("./lib/map-model");
 const { renderPage } = require("./lib/map-render");
 const { windowsModel } = require("./lib/map-windows");
 const { BODIES } = require("./lib/journey-words");
-const { readCohortEvidence } = require("./lib/contracts");
+const { readCohortEvidence, decisionReview, isHistoricalReview, findingsProblems } = require("./lib/contracts");
 
 const USAGE = "usage: node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--app] [--cohort-evidence <trusted-file>] [--open]";
 const VALUE_FLAGS = ["funnels", "customer", "headline", "findings", "title", "cohort-evidence"];
@@ -79,15 +79,24 @@ function main() {
   const findings = readFindings(args.findings);
   const funnels = readFunnels(path.resolve(args.funnels));
   const cohortFile = args["cohort-evidence"];
+  const ledger = readJson(ledgerFile);
+  let decisions;
+  if (findings && !isHistoricalReview(args.runDir, ledger)) {
+    const schema = findingsProblems(findings);
+    if (schema.length) throw new Error(schema.join("\n"));
+    decisions = decisionReview(args.runDir, ledger, findings);
+    if (decisions.problems.length) throw new Error(decisions.problems.join("\n"));
+  }
   const model = buildModel({
-    ledger: readJson(ledgerFile),
+    ledger,
+    decisions,
     stageData: fs.existsSync(dataFile) ? readJson(dataFile) : null,
     funnels,
     findings: findings || [],
     app: args.app || Boolean(cohortFile),
     evidence: cohortFile ? readCohortEvidence(cohortFile) : undefined,
   });
-  const windows = windowsModel({ ledger: readJson(ledgerFile), findings: findings || [], runDir: args.runDir });
+  const windows = windowsModel({ ledger, findings: model.findings, runDir: args.runDir });
   const title = args.title || "The customer journey";
   const out = path.join(args.runDir, findings ? "board.html" : "journey.html");
   fs.writeFileSync(out, renderPage({ model, windows, title, customer: readCustomer(args.customer), headline: args.headline, withFindings: !!findings }));

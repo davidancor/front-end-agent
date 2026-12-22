@@ -2,6 +2,10 @@
 
 This runs after the visitor pass and the six lenses. It turns their findings into one ordered list and the funnel board. It is the only place that names the skill for a fix.
 
+Read [decision evidence](references/decisions.md).
+Run `node scripts/check-findings.js --before-ranking <run-dir>` before assigning finding codes.
+Complete the inventory and evidence checks before ordering proposals.
+
 ## For each finding, add
 
 | Field | Rule |
@@ -92,4 +96,7 @@ Answer "which menu type" from the ledger facts in the devices lens. Card sort re
 
 ## Write
 
-Save the ordered list to `<run-dir>/findings.json`. The board shows the top five first, one row per stage, then the rest.
+Save the ordered list to `<run-dir>/findings.json`.
+Bind each proposed change to its exact finding code and fix in `decisions.json`.
+Run `node scripts/check-findings.js <run-dir>/findings.json` before building the board.
+The board shows the top five first, one row per stage, then the rest.

@@ -1,6 +1,6 @@
 // See USAGE for the command line. --cohort-evidence is an explicit trust decision by the caller.
 // Checks the file against schemas/handoff.schema.json. Then checks that every run file it names sits inside run_dir and exists,
-// that stage_data and findings pass their own schemas, and that each picked code is the code of a finding.
+// that stage_data and findings pass their own schemas, and that each picked code has a current, eligible decision.
 // Stdout is one JSON line: ok, count (findings in the findings file), problems. Exit 0 when valid, 2 when not.
 const path = require("path");
 const { parseArgs } = require("node:util");

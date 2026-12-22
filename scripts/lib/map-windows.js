@@ -29,39 +29,54 @@ function rivalEntries(runDir) {
 
 function windowsModel({ ledger, findings, runDir }) {
   const all = [...ledger.experiences, ...rivalEntries(runDir)].filter((e) => (e.windows || []).length);
-  // A walk run in two themes on a one-theme site shows the same windows twice. Keep the first unless the words differ.
+  // Historical reports collapsed equal themes. New visits retain their own evidence.
   const sameWords = (a, b) => a.windows.length === b.windows.length && a.windows.every((w, i) => w.text === b.windows[i].text);
-  const entries = all.filter((e, i) => !all.slice(0, i).some((d) => d.site === e.site && d.name === e.name && d.size === e.size && sameWords(d, e)));
-  const themed = new Set(entries.filter((e) => entries.some((d) => d !== e && d.site === e.site && d.name === e.name && d.size === e.size)).map((e) => e));
+  const entries = all.filter((e, i) => e.windows.some((w) => w.visit_id) ||
+    !all.slice(0, i).some((d) => d.site === e.site && d.name === e.name && d.size === e.size && sameWords(d, e)));
   if (!entries.length) return null;
   const notes = readNotes(runDir);
-  const labels = [];
-  const add = (label) => labels.includes(label) || labels.push(label);
-  entries.filter((e) => (e.site || "ours") === "ours").forEach((e) => e.windows.forEach((w) => add(labelOf(w))));
-  entries.forEach((e) => e.windows.forEach((w) => add(labelOf(w))));
-  const said = new Map(entries.flatMap((e) => [...sayLines(e.windows)]));
-  const cellsFor = (label, ours) => entries
-    .filter((e) => ((e.site || "ours") === "ours") === ours)
-    .flatMap((e) => e.windows.filter((w) => labelOf(w) === label).map((w) => ({
-      site: e.site || "ours",
-      who: [e.site && e.site !== "ours" ? e.site : null, e.visitor || e.name, e.size, themed.has(e) ? e.theme : null].filter(Boolean).join(", "),
-      shot: w.shot,
-      lines: said.get(w).slice(0, TEXT_LINES),
-      cost: w.cost,
-      note: notes.find((n) => (n.site || "ours") === (e.site || "ours") && n.visitor === (e.visitor || e.name) && n.n === w.n),
-    })));
-  return labels.map((label) => ({
-    label,
-    ours: cellsFor(label, true),
-    rivals: cellsFor(label, false),
-    findings: findings.filter((f) => f.window === label),
-  }));
+  const rows = new Map();
+  const ordered = [...entries].sort((a, b) => Number((b.site || "ours") === "ours") - Number((a.site || "ours") === "ours"));
+  for (const entry of ordered) {
+    const { site = "ours", name, visitor = name, size, theme, windows } = entry;
+    const themed = windows.some((w) => w.visit_id) ||
+      entries.some((other) => other !== entry && other.site === entry.site && other.name === name && other.size === size);
+    const said = sayLines(windows);
+    const occurrences = new Map();
+    for (const window of windows) {
+      const label = labelOf(window);
+      const occurrence = (occurrences.get(label) || 0) + 1;
+      occurrences.set(label, occurrence);
+      const key = JSON.stringify([label, window.visit_id ? occurrence : 1]);
+      if (!rows.has(key)) rows.set(key, {
+        label: occurrence > 1 && window.visit_id ? `${label} (${occurrence})` : label,
+        ours: [], rivals: [],
+        findings: findings.filter((f) => !f.decision && f.window === label && occurrence === 1),
+      });
+      const row = rows.get(key);
+      row[site === "ours" ? "ours" : "rivals"].push({
+        who: [site !== "ours" ? site : null, visitor, size, themed ? theme : null].filter(Boolean).join(", "),
+        shot: window.shot,
+        visit: window.visit_id,
+        lines: said.get(window).slice(0, TEXT_LINES),
+        cost: window.cost,
+        note: notes.find((n) => (n.site || "ours") === site && n.visitor === visitor &&
+          (window.visit_id ? n.visit_id === window.visit_id && n.name === name && n.size === size && n.theme === theme : n.n === window.n)),
+      });
+      if (site === "ours") row.findings.push(...findings.filter(({ decision }) => {
+        const state = decision?.state;
+        return state && state.name === name && state.size === size && state.theme === theme && state.visit_id === window.visit_id;
+      }));
+    }
+  }
+  return [...rows.values()];
 }
 
 function cellHtml(c) {
   const cost = `${c.cost.clicks} taps, ${c.cost.keys} keys, ${Math.round(c.cost.scroll_px)} px scroll to get here`;
   const note = c.note ? `<p><strong>Asks:</strong> ${esc(c.note.question)}<br><strong>First line answers it:</strong> ${esc(c.note.answers)}</p>` : "";
-  return `<div class='shot'><img src='${esc(c.shot)}' alt='${esc(c.who)}'><p>${esc(c.who)}</p><p class='sub'>${c.lines.map(esc).join("<br>")}</p><p class='sub'>${esc(cost)}</p>${note}</div>`;
+  const visit = c.visit ? `<p class="sub">Visit ${esc(c.visit)}</p>` : "";
+  return `<div class='shot'><img src='${esc(c.shot)}' alt='${esc(c.who)}'><p>${esc(c.who)}</p>${visit}<p class='sub'>${c.lines.map(esc).join("<br>")}</p><p class='sub'>${esc(cost)}</p>${note}</div>`;
 }
 
 function windowsHtml(rows) {

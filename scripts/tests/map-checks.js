@@ -3,6 +3,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("node:child_process");
 const H = require("./harness");
 const { loadInput } = require("../lib/load");
 const STAGE_PROPERTIES = require("../schemas/funnel.schema.json").properties.stages.items.properties;
@@ -120,7 +121,13 @@ async function buildPages({ funnelRun, stageRun, proposedRun, failingRun, work }
   const noData = await build(dir, []);
   fs.copyFileSync(STAGE_DATA, path.join(dir, "stage-data.json"));
   const journey = await build(dir, ["--customer", CUSTOMER_JSON, "--headline", HEADLINE]);
-  const board = await build(dir, ["--customer", CUSTOMER_MD, "--findings", FINDINGS]);
+  const historical = path.join(work, "historical-board");
+  fs.mkdirSync(historical);
+  const { experiences, review_id: _review, ...ledger } = JSON.parse(fs.readFileSync(path.join(dir, "ledger.json"), "utf8"));
+  ledger.experiences = experiences.map((walk) => ({ ...walk, windows: walk.windows.map(({ inventory: _inventory, visit_id: _visit, ...window }) => window) }));
+  fs.writeFileSync(path.join(historical, "ledger.json"), JSON.stringify(ledger));
+  fs.copyFileSync(STAGE_DATA, path.join(historical, "stage-data.json"));
+  const board = await build(historical, ["--customer", CUSTOMER_MD, "--findings", FINDINGS]);
   const data = JSON.parse(fs.readFileSync(STAGE_DATA, "utf8"));
   delete data.funnels["proposed-funnel"];
   fs.writeFileSync(path.join(dir, "stage-data.json"), JSON.stringify(data));
@@ -130,9 +137,9 @@ async function buildPages({ funnelRun, stageRun, proposedRun, failingRun, work }
   const failed = await build(failingRun.line.run_dir, [], failingFunnels(work));
   const variant = await variantPage(failingRun, work);
   const noLedger = await H.runScript("map-page.js", [fs.mkdtempSync(path.join(work, "empty-")), "--funnels", FUNNELS]);
-  const rejected = await rejectFindings(dir, work);
+  const rejected = await rejectFindings(historical, work);
   const guard = await runGuard(work);
-  return { dir, noData, journey, board, oneEntry, partial, proposed, failed, variant, noLedger, rejected, ...guard };
+  return { dir, historical, noData, journey, board, oneEntry, partial, proposed, failed, variant, noLedger, rejected, ...guard };
 }
 
 function line(run) {
@@ -183,13 +190,13 @@ function verifyFallbacks({ journey }) {
   assert.ok(html.includes("Cannot say how many left.") && html.includes("One number counts visits and the other counts form starts."), "a missing number says why in plain words");
 }
 
-function verifyBoard({ board, dir }) {
+function verifyBoard({ board, historical }) {
   const out = line(board);
-  assert.strictEqual(out.out, path.join(dir, "board.html"), "findings write board.html");
+  assert.strictEqual(out.out, path.join(historical, "board.html"), "findings write board.html");
   assert.strictEqual(out.findings, 2);
   const html = board.html;
-  for (const text of ["The top 2 problems", "Answer with the codes to fix.", "Types a weight", "F1", "F2", "Every problem found", "measured: ledger: empty-weight", "Weight-conscious adult"]) assert.ok(html.includes(text), `board holds: ${text}`);
-  assert.ok(html.indexOf("Answer with the codes to fix.") < html.indexOf("The customer, from your brand files"), "the top five come before the customer");
+  for (const text of ["The top 2 problems", "No eligible codes.", "Types a weight", "F1", "F2", "Every problem found", "measured: ledger: empty-weight", "Weight-conscious adult"]) assert.ok(html.includes(text), `board holds: ${text}`);
+  assert.ok(html.indexOf("No eligible codes.") < html.indexOf("The customer, from your brand files"), "the top five come before the customer");
   assert.ok(cards(html).some((c) => c.includes("F1: The weight field clamps")), "a step card lists the findings for its step");
   assert.ok(html.includes("&lt;b&gt;twice&lt;/b&gt;") && !html.includes("<b>twice</b>"), "a plain customer file is shown escaped as one block");
 }
@@ -370,7 +377,14 @@ function verifyApprovalOfOtherTheme({ variant }) {
   assert.ok(row.includes(LIGHT_DRIFT), `a failure in the light walk shows in the row: ${row}`);
 }
 
+function verifyDecisions() {
+  const run = spawnSync(process.execPath, ["--test", path.join(__dirname, "decisions.test.js")], { encoding: "utf8" });
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+}
+
 const extra = [
+  ["the board and handoff share decision coverage and selection rules", verifyDecisions],
   ["the journey page shows each window with its screenshot, landing first", verifyWindowSection],
   ["a first tap that changes nothing makes the control dead, whatever a later tap does", verifyFirstTapVerdict],
   ["the journey page has a sentence for a tap that changes nothing", verifyNoEffectSentence],

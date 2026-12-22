@@ -3,6 +3,7 @@
 // Nothing here opens a browser. Problems come back as strings that name the file and the field.
 const fs = require("fs");
 const path = require("path");
+const { isDeepStrictEqual } = require("node:util");
 const { schemaProblems, readJson } = require("./load");
 
 // A count under SMALL_SAMPLE gets the note SMALL_SAMPLE_NOTE. A schema cannot import a number, so no schema holds it.
@@ -144,13 +145,204 @@ function stageDataProblems(data, options = {}) {
   return problems;
 }
 
+// Decision sidecar shared by ranking, board rendering and handoff.
+const ACTION_CHECKS = new Map([
+  ["delete", ["loss", "retained"]],
+  ["consolidate", ["equivalence", "retained"]],
+  ["show conditionally", ["condition", "retained"]],
+  ["relocate", ["destination", "destination_inventory", "placement", "retained"]],
+  ["emphasize", ["attention"]],
+  ["add", ["attention", "effort"]],
+]);
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const written = (value) => typeof value === "string" && value.trim().length > 0;
+const stateKey = ({ name, size, theme, visit_id }) => JSON.stringify([name, size, theme, visit_id]);
+
+function inventoryItems(ledger, problems) {
+  const items = new Map();
+  const states = new Set();
+  const walks = Array.isArray(ledger.experiences) ? ledger.experiences : [];
+  if (!walks.length) problems.push("ledger has no review walks");
+  for (const walk of walks) {
+    const { name, size, theme, windows, error } = walk || {};
+    if (error) problems.push(`walk ${name} ${size}/${theme} ended before it could verify coverage`);
+    if (![name, size, theme].every(written) || !Array.isArray(windows) || !windows.length) {
+      problems.push("ledger walk needs name, size, theme and required windows");
+      continue;
+    }
+    for (const window of windows) {
+      const { visit_id, inventory } = window || {};
+      const key = stateKey({ name, size, theme, visit_id });
+      if (!written(visit_id) || states.has(key)) problems.push(`invalid or duplicate visit ${key}`);
+      states.add(key);
+      if (!Array.isArray(inventory?.items) || !Array.isArray(inventory?.incomplete)) {
+        problems.push(`visit ${key} needs inventory items and incomplete list`);
+        continue;
+      }
+      inventory.incomplete.forEach((entry) => problems.push(`visit ${key} has incomplete inventory: ${entry}`));
+      for (const item of inventory.items) {
+        if (!item || !written(item.id) || !written(item.kind) || typeof item.text !== "string" || typeof item.name !== "string") {
+          problems.push(`visit ${key} has an invalid inventory item`);
+        } else if (items.has(item.id)) {
+          problems.push(`duplicate inventory ID ${item.id}`);
+        } else {
+          const words = item.text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu) || [];
+          items.set(item.id, { key, wordCount: words.length, covered: Array(Math.max(1, words.length)).fill(false) });
+        }
+      }
+    }
+  }
+  return { items, states };
+}
+
+function coverTargets(targets, state, items, problems) {
+  for (const target of targets) {
+    const item = items.get(target?.id);
+    if (!item || item.key !== state) {
+      problems.push(`unknown target or mismatched state for ${target?.id}`);
+      continue;
+    }
+    const range = target.words === undefined ? [0, item.covered.length] : target.words;
+    if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isSafeInteger) ||
+        range[0] < 0 || range[0] >= range[1] || range[1] > (target.words === undefined ? item.covered.length : item.wordCount)) {
+      problems.push(`${target.id} has an invalid word range`);
+      continue;
+    }
+    if (item.covered.slice(...range).includes(true)) problems.push(`${target.id} has overlapping decisions`);
+    item.covered.fill(true, ...range);
+  }
+}
+
+function evidenceLink(runDir, file) {
+  if (!written(file) || !inside(runDir, file) || /[\\:?#]/.test(file)) return null;
+  const candidate = path.resolve(runDir, file);
+  try {
+    const relative = path.relative(fs.realpathSync(runDir), fs.realpathSync(candidate));
+    if (!inside(runDir, relative) || !isFile(candidate) || !fs.statSync(candidate).size) return null;
+    return path.relative(runDir, candidate).split(path.sep).map(encodeURIComponent).join("/");
+  } catch {
+    return null;
+  }
+}
+
+function proposalProof(decision, runDir, states, source) {
+  const { action, state, targets, change, destination, evidence } = decision;
+  const href = evidenceLink(runDir, evidence?.file);
+  const missing = ["safeguards", ...ACTION_CHECKS.get(action)].filter((check) => !written(evidence?.checks?.[check]));
+  const problems = [];
+  if (!href || !written(evidence?.observation)) problems.push("missing local decision evidence or observation");
+  const scope = { action, state, targets, change };
+  if (action === "relocate") scope.destination = destination;
+  if (!isDeepStrictEqual(evidence?.scope, scope)) problems.push("evidence scope does not match the exact action, state and targets");
+  if (missing.length) problems.push(`missing evidence checks: ${missing.join(", ")}`);
+  if (action === "relocate") {
+    const destinationKey = isObject(destination) ? stateKey(destination) : null;
+    if (source === destinationKey || !states.has(destinationKey)) problems.push("destination needs a different inspected visit");
+  }
+  return { href, problems };
+}
+
+function isHistoricalReview(runDir, ledger) {
+  const hasInventory = Array.isArray(ledger?.experiences) && ledger.experiences.some((walk) =>
+    Array.isArray(walk?.windows) && walk.windows.some((window) => window && Object.hasOwn(window, "inventory")));
+  return !hasInventory && !Object.hasOwn(ledger || {}, "review_id") && !fs.existsSync(path.join(runDir, "decisions.json"));
+}
+
+function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}) {
+  const problems = [];
+  const proposals = new Map();
+  const file = path.join(runDir, "decisions.json");
+  const historical = isHistoricalReview(runDir, ledger);
+  if (historical) {
+    if (beforeRanking) problems.push("Ranking requires a current review with inventory and decisions.");
+    return { historical, problems, proposals };
+  }
+
+  if (!evidenceLink(runDir, "decisions.json")) {
+    problems.push("decisions.json must be a nonempty file in the run folder");
+    return { historical, problems, proposals };
+  }
+  const { data, problems: readProblems } = readJson(file);
+  if (readProblems) return { historical, problems: readProblems, proposals };
+  if (!written(ledger?.review_id) || !UUID.test(ledger.review_id) || data?.review_id !== ledger.review_id) {
+    problems.push("decisions.json review_id must match the current ledger UUID");
+  }
+  if (!Array.isArray(data?.decisions)) {
+    problems.push("decisions.json needs a decisions array");
+    return { historical, problems, proposals };
+  }
+
+  const { items, states } = inventoryItems(ledger || {}, problems);
+  const ranked = new Map((findings || []).map((finding) => [finding.code, finding]));
+  const additions = new Set();
+  for (const [index, decision] of data.decisions.entries()) {
+    const { action, state, reason, targets, change, confidence, code } = decision || {};
+    const key = isObject(state) ? stateKey(state) : null;
+    const keep = action === "keep";
+    if ((!keep && !ACTION_CHECKS.has(action)) || !states.has(key) || !written(reason) ||
+        !Array.isArray(targets) || (action === "add" ? targets.length !== 0 : targets.length === 0)) {
+      problems.push(`decision ${index} needs a valid action, state, reason and targets`);
+      continue;
+    }
+    coverTargets(targets, key, items, problems);
+    if (keep) {
+      if (code !== undefined || change !== undefined || confidence !== undefined) problems.push(`keep decision ${index} cannot propose a change`);
+      continue;
+    }
+    if (!written(change) || /^none$/i.test(change.trim()) || !Number.isFinite(confidence) || confidence < 0 || confidence > 100) {
+      problems.push(`decision ${index} needs an exact change and numeric confidence from 0 to 100`);
+      continue;
+    }
+    if (action === "add") {
+      const addition = JSON.stringify([key, change]);
+      if (additions.has(addition)) problems.push(`decision ${index} duplicates an addition in this state`);
+      additions.add(addition);
+    }
+    const proof = proposalProof(decision, runDir, states, key);
+    if (beforeRanking) {
+      problems.push(...prefixed(`decision ${index}`, proof.problems));
+      continue;
+    }
+    if (!ranked.has(code) || proposals.has(code) || ranked.get(code).fix !== change) {
+      problems.push(`decision ${index} must bind one finding code to its exact change`);
+      continue;
+    }
+    proposals.set(code, { state, change, confidence, href: proof.href, problems: proof.problems,
+      eligible: confidence > 90 && !proof.problems.length });
+  }
+  for (const [id, item] of items) {
+    const gap = item.covered.indexOf(false);
+    if (gap !== -1) problems.push(`${id} is missing coverage at ${item.wordCount ? `word ${gap}` : "the item"}`);
+  }
+  for (const [code, finding] of ranked) {
+    if (!proposals.has(code) && !/^none$/i.test(finding.fix.trim())) problems.push(`${code} needs exactly one decision for its exact change`);
+  }
+  if (problems.length) for (const proposal of proposals.values()) proposal.eligible = false;
+  return { historical, problems, proposals };
+}
+
+function readDecisionReview(runDir, findings, options) {
+  const file = path.join(runDir, "ledger.json");
+  if (!fs.existsSync(file) && !options?.beforeRanking && !fs.existsSync(path.join(runDir, "decisions.json"))) {
+    return { historical: true, problems: [], proposals: new Map() };
+  }
+  const { data, problems } = readJson(file);
+  return problems ? { problems, proposals: new Map() } : decisionReview(runDir, data, findings, options);
+}
+
+function checkBeforeRanking(runDir) {
+  return result(readDecisionReview(runDir, null, { beforeRanking: true }).problems);
+}
+
 // Findings file
 
 function checkFindings(file) {
   const { data, problems } = readJson(file);
   if (problems) return result(problems);
   const list = findingsOf(data);
-  return result(findingsProblems(data), list ? list.length : 0);
+  const schema = findingsProblems(data);
+  const problemsInReview = schema.length ? [] : readDecisionReview(path.dirname(file), list).problems;
+  return result([...schema, ...problemsInReview], list ? list.length : 0);
 }
 
 // Handoff
@@ -203,9 +395,28 @@ function contentProblems(handoff, runDir, options) {
   const stageData = runJson(handoff, runDir, "stage_data", problems);
   if (stageData) problems.push(...prefixed("stage_data", stageDataProblems(stageData.data, options)));
   const findings = runJson(handoff, runDir, "findings", problems);
-  if (findings) problems.push(...prefixed("findings", findingsProblems(findings.data)));
+  const invalidFindings = findings ? findingsProblems(findings.data) : [];
+  problems.push(...prefixed("findings", invalidFindings));
   const list = findings && findingsOf(findings.data);
   problems.push(...pickedProblems(handoff, list));
+  if (list && !invalidFindings.length) {
+    const review = readDecisionReview(runDir, list);
+    problems.push(...review.problems);
+    const first = Array.isArray(handoff.ledgers) ? handoff.ledgers[0] : null;
+    if (first !== "ledger.json" && written(first) && evidenceLink(runDir, first)) {
+      const named = readJson(path.resolve(runDir, first));
+      if (named.problems) problems.push(...named.problems);
+      if (!isHistoricalReview(runDir, named.data)) problems.push("The current review must name ledger.json as its first ledger.");
+    }
+    if (!review.historical && !evidenceLink(runDir, "ledger.json")) problems.push("ledger.json must be in the run folder.");
+    if (!review.historical && first !== "ledger.json") problems.push("The current review must name ledger.json as its first ledger.");
+    for (const code of Array.isArray(handoff.picked) ? handoff.picked : []) {
+      if (!list.some((finding) => finding.code === code)) continue;
+      const proposal = review.proposals.get(code);
+      if (review.historical) problems.push(`picked ${code}: Historical evidence cannot authorize changes`);
+      else if (!proposal?.eligible) problems.push(`picked ${code}: Pending review${proposal?.problems.length ? ` (${proposal.problems.join("; ")})` : ""}`);
+    }
+  }
   return { problems, count: list ? list.length : 0 };
 }
 
@@ -227,5 +438,5 @@ function checkHandoff(file, { app, cohortFile } = {}) {
 
 module.exports = {
   SMALL_SAMPLE, SMALL_SAMPLE_NOTE, findingsProblems, stageDataProblems, checkFindings, checkHandoff,
-  readCohortEvidence, appCohort, cohortProblem,
+  readCohortEvidence, appCohort, cohortProblem, decisionReview, isHistoricalReview, checkBeforeRanking,
 };

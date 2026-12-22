@@ -253,7 +253,7 @@ function makeRun(work, handoff = {}) {
     ledgers: ["ledger.json", "rivals/r1/ledger.json"],
     windows: "windows.json",
     findings: "findings.json",
-    picked: ["F1"],
+    picked: [],
     ...handoff,
   };
   const file = path.join(dir, "handoff.json");

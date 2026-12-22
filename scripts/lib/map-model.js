@@ -153,7 +153,7 @@ function technicalOf(ledger) {
   }));
 }
 
-function buildModel({ ledger, stageData, funnels, findings, app, evidence }) {
+function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions }) {
   const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
   const ctx = { ledger, stageData, findings, cohort: { app, evidence } };
   const sources = Object.values((stageData && stageData.funnels) || {}).flatMap((f) => (f.stages || []).flatMap((s) => (s.observations || []).map((o) => o.source))).filter(Boolean);
@@ -162,7 +162,8 @@ function buildModel({ ledger, stageData, funnels, findings, app, evidence }) {
     run: { id: ledger.run_id, date: ledger.started.slice(0, 10), base: ledger.base, driver: ledger.driver, sizes: SIZES.filter((s) => ledger.experiences.some((e) => e.size === s)) },
     sources: W.sourceNames(sources),
     journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
-    findings: findings.map((f) => ({ ...f, stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
+    historical: !decisions,
+    findings: findings.map((f) => ({ ...f, decision: decisions?.proposals.get(f.code), stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
     approving: approvalRows(ledger, "proposed"),
     saved: approvalRows(ledger, "approved"),
     technical: technicalOf(ledger),

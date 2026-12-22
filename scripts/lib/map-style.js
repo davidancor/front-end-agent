@@ -19,6 +19,7 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:22px;margin:44px 0 6px;border-top:
 .wide{flex-basis:420px}.wide img{width:420px}
 table{border-collapse:collapse;margin-top:8px;font-size:15px}td,th{border:1px solid #333a47;padding:6px 10px;text-align:left;vertical-align:top}th{background:#1f232c}
 td ul{margin:0;padding-left:18px}
+a{color:#7fb3ff}a:visited{color:#c4adff}
 details{margin-top:10px}summary{cursor:pointer;color:#7fb3ff}
 .walk{margin-top:18px;border:1px solid #333a47;padding:14px 16px}
 `;
