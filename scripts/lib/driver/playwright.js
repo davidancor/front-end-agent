@@ -58,7 +58,19 @@ async function launch(chromium, { executablePath, userDataDir, args, auth }) {
       return wrapPage(page, events, {
         ...hooks, auth, cdp,
         close: auth ? () => context.close() : null,
-        screenshot: (path, fullPage, clip) => capture(cdp, path, fullPage, clip),
+        preparePopup: async (popup) => {
+          await emulateDevice(await context.newCDPSession(popup), viewport);
+          await popup.emulateMedia({ colorScheme: theme });
+        },
+        screenshot: async (target, path, fullPage, clip) => {
+          if (target === page) return capture(cdp, path, fullPage, clip);
+          const session = await context.newCDPSession(target);
+          try {
+            return await capture(session, path, fullPage, clip);
+          } finally {
+            await session.detach();
+          }
+        },
         setViewport: (v) => emulateDevice(cdp, v),
         forceColors: (on) => page.emulateMedia({ forcedColors: on ? "active" : "none" }),
       });

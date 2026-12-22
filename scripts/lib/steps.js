@@ -21,6 +21,7 @@ function refuseSubmit(ctx, step, facts) {
 
 const KINDS = {
   setup: { run: runSetup },
+  reload: { run: async (ctx) => { await ctx.page.reload({ preserveSession: true }); return {}; } },
   click: { cost: COSTS.click, guard: refuseSubmit, act: async ({ page, handle }) => ({ effect: await tapAndMeasure(page, handle) }) },
   type: { cost: COSTS.type, act: async ({ page, handle, step, facts }) => {
     if (!facts.focused) await page.click(handle);
@@ -139,6 +140,7 @@ async function perform({ ctx, step, kind, scope }) {
       facts = { ...(await page.evaluateOn(handle, probeInPage)), ad_look: await page.evaluateOn(handle, F.adLook) };
       kind.guard?.(ctx, step, facts);
       scrolled = await page.evaluateOn(handle, scrollToTarget);
+      if (!Number.isFinite(scrolled) || scrolled < 0) throw Error("Missing target scroll measurement");
     }
     acted = await kind.act({ page, handle, step, facts });
   } finally {
@@ -184,12 +186,144 @@ async function runExpect(ctx, step) {
   return { expectation, ...picked(step, ["should", "today_is"]) };
 }
 
+function validateSetup(step) {
+  if (step.do === "wait") return;
+  if (step.do !== "setup" || !step.steps?.length) throw new Error("Setup may only wait for declared fixture preparation");
+  step.steps.forEach(validateSetup);
+}
+
+async function readProof(page, fields) {
+  return page.evaluate((specs) => Object.fromEntries(Object.entries(specs).map(([key, { css, value }]) => {
+    const elements = document.querySelectorAll(css);
+    const el = elements[0];
+    const actual = el?.innerText?.trim();
+    const observed = elements.length === 1 && el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && actual === value;
+    return [key, observed ? actual : null];
+  })), fields);
+}
+
+function firstVisitInPage({ banner, accept, reject, mode }) {
+  const banners = document.querySelectorAll(banner);
+  if (mode === "dismissed") return [...banners].every((el) => !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+  if (mode !== "choices") return banners.length === 0;
+  const buttons = [accept, reject].map((selector) => [...document.querySelectorAll(selector)]);
+  function reachable(el) {
+    if (!el || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.matches(":disabled,[aria-disabled=true]")) return false;
+    const r = el.getBoundingClientRect();
+    const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2;
+    const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2;
+    return r.width > 0 && r.height > 0 && el.contains(document.elementFromPoint(x, y));
+  }
+  return banners.length === 1 && buttons.every(([el, duplicate]) => !duplicate && banners[0].contains(el) && reachable(el) &&
+    Boolean((el.getAttribute("aria-label") || el.innerText || el.value || "").trim())) && buttons[0][0] !== buttons[1][0];
+}
+
+async function firstVisit(page, spec) {
+  if (!await page.evaluate(firstVisitInPage, spec)) throw new Error("Uncertain first-visit consent coverage");
+  if (spec.mode === "choices") return { mode: spec.mode, choices: ["accept", "reject"] };
+  if (spec.mode === "returning") {
+    const proof = await readProof(page, { prior: spec.prior });
+    if (!proof.prior) throw new Error("Prior consent fixture evidence is missing");
+    return { mode: spec.mode, prior: proof.prior };
+  }
+  return { mode: spec.mode };
+}
+
+function validateVerification(exp, auth) {
+  exp.steps.filter((s) => s.do === "setup").forEach(validateSetup);
+  const proof = exp.verification;
+  if (!proof) return;
+  const steps = exp.steps;
+  const ids = steps.map((s) => s.id);
+  if (new Set(ids).size !== ids.length) throw new Error("Ambiguous verification step IDs");
+  if (Boolean(proof.start) !== Boolean(auth)) throw new Error("Signed-in proof requires authenticated actor and workspace");
+  const consent = proof.first_visit;
+  if (consent.mode === "choices") {
+    const action = steps.find((s) => !["setup", "wait", "shot", "expect"].includes(s.do));
+    if (action?.id !== consent.step || action.do !== "click" || action.only || action.on.css !== consent[consent.choice]) {
+      throw new Error("Consent choice must be the first customer action");
+    }
+  }
+  let previous = -1;
+  for (const spec of proof.outcomes) {
+    const index = ids.indexOf(spec.step);
+    const step = steps[index];
+    if (index <= previous || step.only || step.do === "setup") throw new Error("Missing or unordered outcome step");
+    previous = index;
+    if (spec.kind === "persisted") {
+      const save = ids.indexOf(spec.save);
+      if (!auth || step.do !== "reload" || save < 0 || save >= index ||
+          !["click", "press"].includes(steps[save].do) || steps[save].only ||
+          !["actor", "workspace", "provider", "object", "outcome"].every((key) => spec.fields[key]) ||
+          !["actor", "workspace"].every((key) => spec.fields[key].value === proof.start[key].value)) {
+        throw new Error("Persisted outcome requires authenticated identity, save and subsequent reload");
+      }
+    } else if (spec.kind !== "state" && !["click", "press"].includes(step.do)) {
+      throw new Error("Navigation outcome requires a triggering customer action");
+    }
+  }
+}
+
+function approvedFields(fields) {
+  return Object.fromEntries(Object.entries(fields).map(([key, spec]) => [key, spec.value]));
+}
+
+function publicDestination(value, approved) {
+  if (!value) return null;
+  const actual = new URL(value);
+  const expected = new URL(approved);
+  if (!["http:", "https:"].includes(actual.protocol) || actual.username || actual.password ||
+      actual.origin !== expected.origin || actual.pathname !== expected.pathname) return null;
+  for (const name of new Set(expected.searchParams.keys())) {
+    if (JSON.stringify(actual.searchParams.getAll(name)) !== JSON.stringify(expected.searchParams.getAll(name))) return null;
+  }
+  if (expected.hash && actual.hash !== expected.hash) return null;
+  return expected.href;
+}
+
+async function observeOutcome(page, spec, baseline, base) {
+  const deadline = Date.now() + LOCATE_TIMEOUT_MS;
+  const expected = approvedFields(spec.fields);
+  do {
+    await page.followPopup(baseline.document);
+    const after = await page.documentProof().catch(() => null);
+    if (!after) { await sleep(POLL_MS); continue; }
+    const changedDocument = after.tab !== baseline.document.tab || after.document !== baseline.document.document;
+    const fields = await readProof(page, spec.fields).catch(() => null);
+    const settled = fields && await page.documentProof().catch(() => null);
+    if (settled && settled.tab === after.tab && settled.document === after.document && settled.url === after.url && Object.keys(expected).every((key) => fields[key] === expected[key])) {
+      if (spec.kind === "state" && !changedDocument && after.url === baseline.document.url && Object.values(baseline.fields).includes(null)) return { fields };
+      if (spec.kind === "persisted" && changedDocument && after.tab === baseline.document.tab && after.loaded &&
+          after.status >= 200 && after.status < 300) return { fields, reloaded: true };
+      if (spec.destination) {
+        const approved = new URL(spec.destination, base).href;
+        const destination = publicDestination(after.url, approved);
+        if (destination && spec.kind === "same-document" && !changedDocument && !publicDestination(baseline.document.url, approved)) {
+          return { fields, navigation: { kind: spec.kind, destination, tab: after.tab } };
+        }
+        const documentDestination = new URL(approved);
+        documentDestination.hash = "";
+        if (destination && spec.kind === "document" && changedDocument && after.loaded &&
+            publicDestination(after.documentUrl, documentDestination.href) && after.status >= 200 && after.status < 300 &&
+            (!after.response || (after.response.status === after.status && publicDestination(after.response.url, documentDestination.href)))) {
+          return { fields, navigation: { kind: spec.kind, destination, status: after.status, tab: after.tab },
+            resourceFailures: after.resourceFailures.filter((r) => new URL(r.url).origin === new URL(base).origin)
+              .map((r) => `${r.status} ${new URL(r.url).pathname}`) };
+        }
+      }
+    }
+    await sleep(POLL_MS);
+  } while (Date.now() < deadline);
+  throw new Error(`Missing or incorrect ${spec.kind} outcome at ${spec.step}`);
+}
+
 async function runSetup(ctx, step) {
+  validateSetup(step);
   const steps = [];
   for (const [i, sub] of step.steps.entries()) {
     steps.push(await execStep(ctx, { id: `${step.id}.${i + 1}`, ...sub }, { setup: true }));
   }
-  return { steps };
+  return { steps, verified_preparation: true };
 }
 
 function caseValues({ min, max }) {
@@ -275,4 +409,4 @@ function makeContext({ page, size, exp, runDir, relDir }) {
   return { page, size, exp, runDir, relDir, shots: 0, expectations: [], notes: [] };
 }
 
-module.exports = { execStep, shootFailure, makeContext, tapAndMeasure, settledFacts };
+module.exports = { execStep, shootFailure, makeContext, tapAndMeasure, settledFacts, validateVerification, firstVisit, readProof, approvedFields, publicDestination, observeOutcome };

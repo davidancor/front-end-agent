@@ -44,7 +44,17 @@ async function launch(puppeteer, { executablePath, userDataDir, args, auth }) {
         session ||= await page.createCDPSession();
         await session.send("Emulation.setEmulatedMedia", { features: features(on) });
       };
-      return wrapPage(page, events, { ...hooks, setViewport, forceColors, auth, cdp, close: context ? () => context.close() : null });
+      return wrapPage(page, events, {
+        ...hooks, setViewport, forceColors, auth, cdp, close: context ? () => context.close() : null,
+        preparePopup: async (popup) => {
+          const session = await popup.createCDPSession();
+          await session.send("Emulation.setDeviceMetricsOverride", {
+            width: viewport.width, height: viewport.height, deviceScaleFactor: viewport.scale, mobile: viewport.mobile,
+          });
+          await session.send("Emulation.setTouchEmulationEnabled", { enabled: viewport.mobile });
+          await popup.emulateMediaFeatures(features(false));
+        },
+      });
     },
     async clean(origin) {
       if (home) await cleanData(await home.createCDPSession(), origin);

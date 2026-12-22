@@ -63,12 +63,46 @@ async function shootAtFirstPaint(page, loading, shoot) {
 }
 
 function wrapPage(page, events, hooks) {
+  const tabs = [page];
+  const tabId = () => tabs.indexOf(page);
+  let popupCount = 0;
+  let prepared = 0;
+  function listenForPopups(raw) {
+    raw.on?.("popup", (popup) => {
+      if (!popup) return;
+      popupCount++;
+      tabs.push(popup);
+      if (!hooks.auth) listenCommon(popup, events, () => tabs.indexOf(popup));
+      listenForPopups(popup);
+    });
+  }
+  listenForPopups(page);
+
+  async function documentProof() {
+    if (hooks.auth && popupCount) throw new Error(AUTH_FAILURE);
+    return {
+      ...(await page.evaluate(() => {
+        const entry = performance.getEntriesByType("navigation")[0];
+        return {
+          url: location.href, document: performance.timeOrigin, documentUrl: entry?.name,
+          status: entry?.responseStatus || null,
+          loaded: document.readyState === "complete",
+          resourceFailures: performance.getEntriesByType("resource")
+            .filter((resource) => resource.responseStatus >= 400)
+            .map((resource) => ({ status: resource.responseStatus, url: resource.name })),
+        };
+      })),
+      tab: tabId(),
+      popupCount,
+      response: events.lastDocument(tabId()),
+    };
+  }
   const idle = (ms) => (ms ? hooks.waitIdle(page, ms).catch(() => {}) : null);
   async function screenshot(file, { fullPage = false, clip = null } = {}) {
     if (auth) await assertEvidence();
     const path = auth ? undefined : file;
     const png = hooks.screenshot
-      ? await hooks.screenshot(path, fullPage, clip)
+      ? await hooks.screenshot(page, path, fullPage, clip)
       : await page.screenshot(clip ? { path, clip } : { path, fullPage });
     if (auth) {
       await assertEvidence();
@@ -80,6 +114,7 @@ function wrapPage(page, events, hooks) {
 
   async function assertEvidence(wait = false) {
     if (!auth) return;
+    if (popupCount) throw new Error(AUTH_FAILURE);
     const deadline = Date.now() + (wait ? PAINT_CAP_MS : 0);
     do {
       assertTarget(auth, page.url());
@@ -134,10 +169,23 @@ function wrapPage(page, events, hooks) {
     goto: (url, options) => open(url, options, true),
     gotoAllowingHttpErrors: (url, options) => open(url, options, false),
     assertEvidence,
-    async reload({ idleMs = 0, timeout = 60000 } = {}) {
-      if (auth) return authenticatedNavigation(page.url(), () => page.reload({ waitUntil: "domcontentloaded", timeout }));
+    documentProof,
+    async followPopup(before) {
+      if (popupCount === before.popupCount) return;
+      if (auth) throw new Error(AUTH_FAILURE);
+      if (popupCount !== before.popupCount + 1) throw new Error("Ambiguous navigation opened multiple tabs");
+      page = tabs.at(-1);
+      if (prepared !== popupCount) {
+        await hooks.preparePopup?.(page);
+        prepared = popupCount;
+      }
+    },
+    async reload({ idleMs = 0, timeout = 60000, preserveSession = false } = {}) {
+      if (auth && !preserveSession) return authenticatedNavigation(page.url(), () => page.reload({ waitUntil: "domcontentloaded", timeout }));
+      if (auth) await assertEvidence();
       await checkedNavigation(page, () => page.reload({ waitUntil: "load", timeout }));
       await idle(idleMs);
+      if (auth) await assertEvidence(true);
     },
     async locate(target, { visible = false } = {}) {
       const handle = await page.evaluateHandle(L.findInPage, { target, visible });
@@ -171,15 +219,20 @@ function wrapPage(page, events, hooks) {
     url: () => page.url(),
     drain: events.drain,
     blockedCount: events.blockedCount,
-    close: hooks.close || (() => page.close()),
+    close: hooks.close || (() => Promise.all(tabs.filter((tab) => !tab.isClosed?.()).map((tab) => tab.close()))),
   };
 }
 
-function listenCommon(page, events) {
+function listenCommon(page, events, tabId = () => 0) {
   page.on("console", (m) => m.type() === "error" && events.consoleError(m.text(), m.location().url));
   page.on("pageerror", (e) => events.consoleError(e.message || String(e), null));
   page.on("requestfailed", (r) => events.requestFailed(`${r.method()} ${r.url()} ${r.failure()?.errorText || ""}`.trim(), r.url()));
-  page.on("response", (r) => events.badResponse(r.status(), r.url()));
+  page.on("response", (r) => {
+    events.badResponse(r.status(), r.url());
+    if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) {
+      events.documentResponse(tabId(), r.status(), r.url());
+    }
+  });
 }
 
 // Wipes cookies, storage, and cache so the next walk starts as a first visit.

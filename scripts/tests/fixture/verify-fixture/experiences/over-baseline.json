@@ -28,15 +28,10 @@
   "steps": [
     {
       "id": "s0",
-      "do": "setup",
-      "steps": [
-        {
-          "do": "click",
-          "on": {
-            "css": "#cookie-ok"
-          }
-        }
-      ]
+      "do": "click",
+      "on": {
+        "css": "#cookie-ok"
+      }
     },
     {
       "id": "s1",

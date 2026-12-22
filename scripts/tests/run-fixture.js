@@ -239,7 +239,7 @@ function verifyWindows(run) {
 // The same run against itself: every window keeps its cost, and the whole walk comes first.
 function verifyWindowDiff(run) {
   const { execFileSync } = require("child_process");
-  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "window-diff.js"), run.line.run_dir, run.line.run_dir], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "window-diff.js"), run.line.run_dir, run.line.run_dir, "--historical"], { encoding: "utf8" });
   const rows = out.trim().split("\n").map((l) => JSON.parse(l));
   assert.ok(rows.length > 1 && rows[0].window === "whole walk", "the first row is the whole walk");
   assert.ok(rows.every((r) => r.changed === "same cost"), `a run against itself changes nothing: ${rows.filter((r) => r.changed !== "same cost").map((r) => r.window)}`);
@@ -307,6 +307,8 @@ async function main() {
   let failed = 0;
   try {
     const [pw, pp, extras] = await Promise.all([runDriver(env, "playwright"), runDriver(env, "puppeteer"), runExtras(env)]);
+    const verified = await H.runScript("tests/verified-browser.test.js", []);
+    assert.strictEqual(verified.code, 0, verified.stdout || verified.stderr);
     extras.refusals = await collectRefusals();
     extras.refusedPaint = await refusedPaintError();
     extras.map = await M.buildPages({ funnelRun: extras.funnel, stageRun: extras.stage, proposedRun: pw.green, failingRun: extras.failing, work });

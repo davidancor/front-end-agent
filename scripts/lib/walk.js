@@ -2,10 +2,11 @@
 // A failure inside the walk ends only this walk. The entry keeps what the walk did and says where it stopped.
 const fs = require("fs");
 const path = require("path");
+const { isDeepStrictEqual } = require("node:util");
 const { collectFacts, scratchFacts, IDLE_MS } = require("./facts");
 const { AUTH_FAILURE } = require("./driver/auth");
 const F = require("./page-facts");
-const { execStep, shootFailure, makeContext } = require("./steps");
+const { execStep, shootFailure, makeContext, validateVerification, firstVisit, readProof, approvedFields, publicDestination, observeOutcome } = require("./steps");
 const { totalsOf, budgetOf } = require("./ledger");
 const { pagePasses } = require("./passes");
 const { landingCandidates, blurFirstScreen } = require("./blur");
@@ -80,12 +81,21 @@ function sameWindow(before, after) {
 }
 
 // Records a window when the screen now shows mostly new text. Its cost is every step since the window before.
-async function noteWindow(state, step, record) {
-  for (const key of ["clicks", "keys", "scroll_px"]) state.pending[key] += record[key] || 0;
+function pendingCost(state) {
+  const total = totalsOf(state.steps, state.ctx.size.viewport);
+  return Object.fromEntries(Object.keys(state.checkpoint).map((key) => [key, total[key] - state.checkpoint[key]]));
+}
+
+async function noteWindow(state, step, required = false) {
   await sleep(WINDOW_SETTLE_MS);
   const seen = await state.page.windowFacts(WINDOW_TEXT_CAP);
+  const inventory = await state.page.evaluate(require("./driver/locator").inventoryInPage);
   const last = state.windows[state.windows.length - 1];
-  if (last && sameWindow(last.text, seen.text)) return;
+  if (!required && last && sameWindow(last.text, seen.text) &&
+      isDeepStrictEqual(last.inventory, inventory)) return;
+  const occurrence = (state.occurrences.get(step.id) || 0) + 1;
+  if (last) state.occurrences.set(step.id, occurrence);
+  const visitId = last ? `${step.id}:${occurrence}` : "@arrival";
   const measured = await state.page.evaluate(F.windowLayout);
   const box = measured.box;
   delete measured.box;
@@ -103,20 +113,57 @@ async function noteWindow(state, step, record) {
       await state.page.evaluate(showOutsidePinned);
     }
   }
-  state.windows.push({ n, opened_by: step.id, window: step.window || null, ...seen, layout: measured, shot, full_shot: fullShot, full_shot_hidden: hidden, cost: state.pending });
-  state.pending = zeroCost();
+  state.windows.push({ n, visit_id: visitId, inventory, opened_by: step.id, window: step.window || null, ...seen, layout: measured, shot, full_shot: fullShot, full_shot_hidden: hidden, cost: pendingCost(state) });
+  state.checkpoint = totalsOf(state.steps, state.ctx.size.viewport);
+  delete state.checkpoint.steps;
+  delete state.checkpoint.scroll_screens;
 }
 
 async function stepAndNote(state, step) {
   state.where = step.id;
   if (state.auth) await state.page.assertEvidence();
+  const verification = state.ctx.exp.verification;
+  const applies = verification && (!step.only || step.only === state.ctx.size.name);
+  const spec = applies && verification.outcomes.find((o) => o.step === step.id);
+  const saves = applies ? verification.outcomes.filter((o) => o.save === step.id) : [];
+  const consent = applies && verification.first_visit.step === step.id && verification.first_visit.mode === "choices";
+  const document = applies && await state.page.documentProof();
+  const fields = spec?.kind === "state" ? await readProof(state.page, spec.fields) : null;
+  for (const saved of saves) {
+    const previous = await readProof(state.page, saved.fields);
+    if (["provider", "object", "version", "outcome"].filter((key) => saved.fields[key]).every((key) => previous[key] !== null)) {
+      throw new Error("Fixture already shows the approved saved outcome before save");
+    }
+  }
   const record = await execStep(state.ctx, step, {});
   if (state.auth) await state.page.assertEvidence();
+  if (spec) {
+    const { resourceFailures = [], ...proof } = await observeOutcome(state.page, spec, { document, fields }, state.base);
+    if (state.auth) await state.page.assertEvidence();
+    state.outcomes.push({ step: step.id, index: state.steps.length, ...proof });
+    record.failed_requests = [...new Set([...record.failed_requests, ...state.page.drain().failed_requests, ...resourceFailures])];
+  }
+  if (applies && !spec) {
+    await state.page.followPopup(document);
+    const after = await state.page.documentProof();
+    if (after.tab !== document.tab || after.document !== document.document) {
+      throw new Error("Document navigation requires an approved outcome at the triggering step");
+    }
+  }
+  if (consent) {
+    await firstVisit(state.page, { ...verification.first_visit, mode: "dismissed" });
+    state.firstVisit.choice = verification.first_visit.choice;
+    state.firstVisit.step = step.id;
+  }
   state.steps.push(record);
-  if (WINDOW_KINDS.has(step.do) && !record.skipped) await noteWindow(state, step, record);
+  if (!record.skipped && (verification ? Boolean(step.window || spec || consent) : WINDOW_KINDS.has(step.do))) {
+    await noteWindow(state, step, Boolean(verification));
+  }
 }
 
 async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth }, state) {
+  validateVerification(exp, auth);
+  state.base = base;
   const relDir = path.join(exp.name, `${size.name}-${theme}`);
   const url = new URL(exp.path, base).href;
   fs.mkdirSync(path.join(runDir, relDir), { recursive: true });
@@ -125,13 +172,24 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth 
   state.ctx = makeContext({ page: state.page, size, exp, runDir, relDir });
   const shot = path.join(relDir, "first-paint.png");
   const loaded = await state.page.goto(url, { idleMs: IDLE_MS, paintShot: path.join(runDir, shot) });
+  if (exp.verification) {
+    if (loaded.status < 200 || loaded.status >= 300 || !loaded.status || !publicDestination(loaded.url, url)) {
+      throw new Error("Missing or incorrect arrival document");
+    }
+    state.firstVisit = await firstVisit(state.page, exp.verification.first_visit);
+    if (exp.verification.start) {
+      state.start = await readProof(state.page, exp.verification.start);
+      if (!isDeepStrictEqual(state.start, approvedFields(exp.verification.start))) throw new Error("Incorrect starting identity or state");
+    }
+    await noteWindow(state, { id: "arrive", window: "landing" }, true);
+  }
   state.facts = await collectFacts({ browser, page: state.page, url, size, theme, block, runDir, relDir, paint: { ...loaded.paint, shot } });
   const leading = exp.steps.findIndex((s) => s.do !== "setup");
   const split = leading === -1 ? exp.steps.length : leading;
   for (const step of exp.steps.slice(0, split)) {
     state.where = step.id;
     if (auth) await state.page.assertEvidence();
-    state.steps.push(await execStep(state.ctx, step, {}));
+    await stepAndNote(state, step);
     if (auth) await state.page.assertEvidence();
   }
   state.where = "tab order and jump links";
@@ -142,7 +200,7 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth 
   Object.assign(state.facts.page, passes);
   if (auth) await state.page.assertEvidence();
   state.where = "steps";
-  await noteWindow(state, { id: "arrive", window: "landing" }, {});
+  if (!exp.verification) await noteWindow(state, { id: "arrive", window: "landing" });
   state.candidates = await landingCandidates(state.page, size);
   for (const step of exp.steps.slice(split)) await stepAndNote(state, step);
 }
@@ -177,13 +235,15 @@ function entryOf({ exp, size, theme }, state) {
     blocked_requests: state.page ? state.page.blockedCount() : 0,
     notes: state.ctx ? state.ctx.notes : [],
     windows: state.windows,
+    tail_cost: state.ctx ? pendingCost(state) : zeroCost(),
+    ...(exp.verification && { first_visit: state.firstVisit, start: state.start, outcomes: state.outcomes }),
   };
   if (state.error) entry.error = state.error;
   return entry;
 }
 
 async function runWalk(walk) {
-  const state = { auth: walk.auth, page: null, ctx: null, facts: null, steps: [], windows: [], pending: zeroCost(), where: "open", error: null, candidates: null };
+  const state = { auth: walk.auth, page: null, ctx: null, facts: null, steps: [], windows: [], checkpoint: zeroCost(), occurrences: new Map(), outcomes: [], where: "open", error: null, candidates: null };
   try {
     await walkSteps(walk, state);
   } catch (e) {

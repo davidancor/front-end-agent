@@ -25,7 +25,7 @@ function verifyOwnWeight(run) {
   assert.deepStrictEqual(run.ledger.theme_changes_page, { phone: true, desktop: true }, "the fixture changes with the theme");
   for (const e of entriesOf(run)) {
     const where = `${e.size}-${e.theme}`;
-    assert.strictEqual(e.totals.clicks, 4, `${where} clicks`);
+    assert.strictEqual(e.totals.clicks, 5, `${where} clicks`);
     assert.strictEqual(e.totals.keys, 7, `${where} keys`);
     assert.deepStrictEqual(e.expectations.map((x) => x.state), ["pass", "pass"], `${where} expectations`);
     assert.strictEqual(e.budget.over.length, 0, `${where} over baseline`);
@@ -33,10 +33,9 @@ function verifyOwnWeight(run) {
     assert.ok(last.scroll_px > 0, `${where} last click scroll_px`);
     assert.ok(last.flags.includes("below-first-screen"), `${where} below-first-screen`);
     assert.strictEqual(last.flags.includes("small-target"), e.size === "phone", `${where} small-target only on phone`);
-    verifyTabOrder(e, [...HEADER_STOPS, ...FORM_STOPS]);
-    assert.strictEqual(step(e, "s0").clicks, 0, `${where} setup adds nothing`);
-    assert.strictEqual(step(e, "s0").steps[0].clicks, 1, `${where} setup click is still logged`);
-    assert.strictEqual(step(e, "s0").steps[0].on.label, "the cookie button", `${where} the target label is in the ledger`);
+    verifyTabOrder(e, [...HEADER_STOPS, "cookie-ok", ...FORM_STOPS]);
+    assert.strictEqual(step(e, "s0").clicks, 1, `${where} consent is a customer click`);
+    assert.strictEqual(step(e, "s0").on.label, "the cookie button", `${where} the target label is in the ledger`);
   }
 }
 
@@ -68,7 +67,7 @@ function verifyProposedDrift(run) {
 
 function verifyOverBaseline(run) {
   for (const e of entriesOf(run)) {
-    assert.deepStrictEqual(e.budget.over, [{ metric: "clicks", baseline: 3, actual: 4 }], `${e.size}-${e.theme} over`);
+    assert.deepStrictEqual(e.budget.over, [{ metric: "clicks", baseline: 3, actual: 5 }], `${e.size}-${e.theme} over`);
   }
 }
 
@@ -462,7 +461,7 @@ function handmadeRuns(prefix) {
     return dir;
   };
   const run = (before, after) => {
-    const result = spawnSync(process.execPath, [script, before, after], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [script, before, after, "--historical"], { encoding: "utf8" });
     assert.ok(result.status === 0 || result.status === 1, result.stderr || String(result.error));
     const rows = result.stdout.trim() ? result.stdout.trim().split("\n").map((line) => JSON.parse(line)) : [];
     return { status: result.status, rows };

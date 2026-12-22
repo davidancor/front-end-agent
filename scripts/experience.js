@@ -60,6 +60,12 @@ async function main() {
   });
 
   const ledger = buildLedger({ runId, started: started.toISOString(), base: opts.base, driver, entries, sweep });
+  ledger.review_id = crypto.randomUUID();
+  for (const [walkIndex, walk] of ledger.experiences.entries()) {
+    for (const [windowIndex, visit] of walk.windows.entries()) {
+      for (const item of visit.inventory.items) item.id = [walkIndex + 1, windowIndex + 1, item.id].join(".");
+    }
+  }
   writeLedger(runDir, ledger);
   if (sweep) writeSweep(runDir, sweep);
   if (sweepError) console.error(`sweep failed: ${sweepError.message || sweepError}`);

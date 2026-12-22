@@ -56,10 +56,11 @@ function judge(step, value) {
   return "drifted";
 }
 
-// Steps inside setup are logged and never counted. A skipped step is logged and counts nothing. A cases step counts the steps of its walks.
+// Verified preparation and skipped steps cost nothing. Historical setup costs include its actions.
 function counted(records) {
   return records.flatMap((r) => {
-    if (r.do === "setup" || r.skipped) return [];
+    if (r.skipped || (r.do === "setup" && r.verified_preparation === true)) return [];
+    if (r.do === "setup") return counted(r.steps);
     return r.do === "cases" ? counted(r.walks.flatMap((w) => w.steps)) : [r];
   });
 }

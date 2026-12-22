@@ -7,7 +7,7 @@
   "allow_submit": false,
   "budget": {
     "baseline": {
-      "clicks": 4,
+      "clicks": 5,
       "keys": 7
     }
   },
@@ -29,16 +29,11 @@
   "steps": [
     {
       "id": "s0",
-      "do": "setup",
-      "steps": [
-        {
-          "do": "click",
-          "on": {
-            "css": "#cookie-ok",
-            "label": "the cookie button"
-          }
-        }
-      ]
+      "do": "click",
+      "on": {
+        "css": "#cookie-ok",
+        "label": "the cookie button"
+      }
     },
     {
       "id": "s1",
