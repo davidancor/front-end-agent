@@ -306,8 +306,10 @@ async function main() {
   const env = { base, work };
   let failed = 0;
   try {
-    const [pw, pp, extras] = await Promise.all([runDriver(env, "playwright"), runDriver(env, "puppeteer"), runExtras(env)]);
-    const verified = await H.runScript("tests/verified-browser.test.js", []);
+    const [pw, pp, extras, verified] = await Promise.all([
+      runDriver(env, "playwright"), runDriver(env, "puppeteer"), runExtras(env),
+      H.runScript("tests/verified-browser.test.js", []),
+    ]);
     assert.strictEqual(verified.code, 0, verified.stdout || verified.stderr);
     extras.refusals = await collectRefusals();
     extras.refusedPaint = await refusedPaintError();
