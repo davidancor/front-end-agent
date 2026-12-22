@@ -57,7 +57,7 @@ function windowsModel({ ledger, findings, runDir }) {
       row[site === "ours" ? "ours" : "rivals"].push({
         who: [site !== "ours" ? site : null, visitor, size, themed ? theme : null].filter(Boolean).join(", "),
         shot: window.shot,
-        visit: window.visit_id,
+        visit: window.visit_id ? window.n : null,
         lines: said.get(window).slice(0, TEXT_LINES),
         cost: window.cost,
         note: notes.find((n) => (n.site || "ours") === site && n.visitor === visitor &&

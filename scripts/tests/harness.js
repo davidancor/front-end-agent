@@ -8,6 +8,8 @@ const { spawn } = require("child_process");
 const SCRIPTS = path.join(__dirname, "..");
 const FIXTURE = path.join(__dirname, "fixture");
 const RUN_TIMEOUT_MS = 600000;
+// The suite runs multiple individually bounded browser processes. Give the outer process its own budget.
+const SUITE_TIMEOUT_MS = 2 * RUN_TIMEOUT_MS;
 
 function startServer() {
   const server = http.createServer((req, res) => {
@@ -57,7 +59,7 @@ function runScript(script, args) {
     const child = spawn(process.execPath, [path.join(SCRIPTS, script), ...args], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
     let stdout = "";
     let stderr = "";
-    const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
+    const timer = setTimeout(() => child.kill("SIGKILL"), script === "tests/run-fixture.js" ? SUITE_TIMEOUT_MS : RUN_TIMEOUT_MS);
     child.stdout.on("data", (d) => (stdout += d));
     child.stderr.on("data", (d) => (stderr += d));
     child.on("close", (code) => {
