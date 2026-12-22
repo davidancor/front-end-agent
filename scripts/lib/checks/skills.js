@@ -107,7 +107,7 @@ const phrase = (file, text) => (P) => mustContain(P, path.join(P, ...file), text
 
 const brandFirst = (P) => BRAND_FIRST.forEach((name) => mustContain(P, skillFile(P, name), "Resolve the brand with the `brand` skill"));
 
-function routing(P, text = read(path.join(P, "agents/front-end.md"))) {
+function routing(P, _ctx, text = read(path.join(P, "agents/front-end.md"))) {
   const signed = [...text.matchAll(/Signed-in reviews follow \`([^\`]+)\`/gi)];
   const direct = [...text.matchAll(/Public reviews follow \`([^\`]+)\` directly/gi)];
   if (signed.length !== 1 || signed[0][1] !== "product-ux → improve-ui" ||

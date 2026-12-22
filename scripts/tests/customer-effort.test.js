@@ -14,10 +14,10 @@ test("seven skills load the same decision rules", () => {
 test("routing rejects reversed and universal routes", () => {
   const check = require("../lib/checks/skills").find(([name])=>name==="routing")[1];
   const agent = read("agents/front-end.md");
-  check(root);
-  assert.throws(()=>check(root, agent.replace("product-ux → improve-ui","improve-ui → product-ux")));
-  assert.throws(()=>check(root, agent+"\nA review ask goes to `improve-ui`, whichever skill the user named."));
-  assert.throws(()=>check(root, agent+"\nAll reviews go to `improve-ui`."));
+  check(root,{cleanups:[]});
+  assert.throws(()=>check(root, {}, agent.replace("product-ux → improve-ui","improve-ui → product-ux")));
+  assert.throws(()=>check(root, {}, agent+"\nA review ask goes to `improve-ui`, whichever skill the user named."));
+  assert.throws(()=>check(root, {}, agent+"\nAll reviews go to `improve-ui`."));
 });
 
 for (const driver of ["playwright","puppeteer"]) test(driver+" measures nested panels and inventories unseen content", async () => {
