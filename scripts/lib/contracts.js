@@ -158,7 +158,15 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const written = (value) => typeof value === "string" && value.trim().length > 0;
 const stateKey = ({ name, size, theme, visit_id }) => JSON.stringify([name, size, theme, visit_id]);
 
-function inventoryItems(ledger, problems) {
+function inventoryItems(ledger, problems, runDir, inspections = []) {
+  const reviews = new Map();
+  if (!Array.isArray(inspections)) problems.push("inspections must be an array");
+  else for (const review of inspections) {
+    if (!written(review?.id) || reviews.has(review.id) || !isObject(review.state) ||
+        !written(review.observation) || typeof review.text !== "string" || !evidenceLink(runDir,review.file)) {
+      problems.push("Each visual inspection needs a unique ID, state, observation, transcript and evidence file");
+    } else reviews.set(review.id,review);
+  }
   const items = new Map();
   const states = new Set();
   const walks = Array.isArray(ledger.experiences) ? ledger.experiences : [];
@@ -186,12 +194,20 @@ function inventoryItems(ledger, problems) {
         } else if (items.has(item.id)) {
           problems.push(`duplicate inventory ID ${item.id}`);
         } else {
-          const words = item.text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu) || [];
+          let text = item.text;
+          if (item.inspect) {
+            const review = reviews.get(item.id);
+            if (!review || stateKey(review.state) !== key) problems.push("Missing visual inspection for " + item.id);
+            else text += " " + review.text;
+            reviews.delete(item.id);
+          }
+          const words = text.match(/[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*/gu) || [];
           items.set(item.id, { key, wordCount: words.length, covered: Array(Math.max(1, words.length)).fill(false) });
         }
       }
     }
   }
+  if (reviews.size) problems.push("Unknown visual inspection target");
   return { items, states };
 }
 
@@ -225,7 +241,7 @@ function evidenceLink(runDir, file) {
   }
 }
 
-function proposalProof(decision, runDir, states, source) {
+function proposalProof(decision, runDir, states, source, items) {
   const { action, state, targets, change, destination, evidence } = decision;
   const href = evidenceLink(runDir, evidence?.file);
   const missing = ["safeguards", ...ACTION_CHECKS.get(action)].filter((check) => !written(evidence?.checks?.[check]));
@@ -237,7 +253,10 @@ function proposalProof(decision, runDir, states, source) {
   if (missing.length) problems.push(`missing evidence checks: ${missing.join(", ")}`);
   if (action === "relocate") {
     const destinationKey = isObject(destination) ? stateKey(destination) : null;
-    if (source === destinationKey || !states.has(destinationKey)) problems.push("destination needs a different inspected visit");
+    const anchor = destination?.id;
+    const onPage = anchor && items.get(anchor)?.key === destinationKey && !targets.some(t => t?.id === anchor);
+    if (!states.has(destinationKey) || ((source === destinationKey || anchor !== undefined) && !onPage))
+      problems.push("destination needs a different inspected visit or a distinct inspected anchor");
   }
   return { href, problems };
 }
@@ -272,7 +291,7 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
     return { historical, problems, proposals };
   }
 
-  const { items, states } = inventoryItems(ledger || {}, problems);
+  const { items, states } = inventoryItems(ledger || {}, problems, runDir, data.inspections);
   const ranked = new Map((findings || []).map((finding) => [finding.code, finding]));
   const additions = new Set();
   for (const [index, decision] of data.decisions.entries()) {
@@ -298,7 +317,7 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
       if (additions.has(addition)) problems.push(`decision ${index} duplicates an addition in this state`);
       additions.add(addition);
     }
-    const proof = proposalProof(decision, runDir, states, key);
+    const proof = proposalProof(decision, runDir, states, key, items);
     if (beforeRanking) {
       problems.push(...prefixed(`decision ${index}`, proof.problems));
       continue;

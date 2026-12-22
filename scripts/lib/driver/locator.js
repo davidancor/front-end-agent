@@ -242,7 +242,7 @@ const inventoryInPage = inPage(async function ({ norm, sized, roleOf, nameOf }) 
       const text = isText ? clean(node.nodeValue) : "";
       if (isText && !text) continue;
       if (!isText && !sized(el)) continue;
-      if (el.matches("iframe,canvas,img,video,[aria-rowcount],[aria-setsize],[data-virtualized]") || el.shadowRoot)
+      if (el.matches("iframe,[aria-rowcount],[aria-setsize],[data-virtualized]") || el.shadowRoot)
         incomplete.add("Inspect " + el.localName + " content and unmounted items");
       if (!isText && el !== root && !panels.includes(el) &&
           ((el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) ||
@@ -261,7 +261,8 @@ const inventoryInPage = inPage(async function ({ norm, sized, roleOf, nameOf }) 
         continue;
       }
       seen.set(node, signature);
-      items.push({id:String(items.length+1), kind, text, name});
+      const inspect = !isText && (el.matches("img,canvas,video") || getComputedStyle(el).backgroundImage.includes("url("));
+      items.push({id:String(items.length+1), kind, text, name, ...(inspect && {inspect:true})});
     }
   }
   collect();

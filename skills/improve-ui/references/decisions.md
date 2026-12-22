@@ -11,7 +11,11 @@ Indices start at zero and exclude the end.
 Words are Unicode letters, marks or numbers, with internal apostrophes counted as part of the word.
 Ranges cannot overlap or leave gaps.
 Use separate IDs for repeated items.
-Inspect every required visit and resolve each entry in `inventory.incomplete` before ranking.
+Inspect every required visit. Resolve incomplete frames or virtualized content and recapture before ranking.
+For each item flagged `inspect`, add one record to the top-level `inspections` array in `decisions.json`.
+Supply its `id`, `state`, local evidence `file`, an `observation`, and the exact visible words in `text`.
+Use an empty string only after confirming the image has no words.
+Its transcript follows the captured text when checking word ranges. Missing or stale inspection proof blocks ranking.
 
 ```json
 {
@@ -67,7 +71,8 @@ Use `safeguards` for permissions, warnings, keyboard access, accessible names an
 | `add` | `attention` explains the new cue's cost. `effort` explains what work it saves. |
 
 A relocation also needs a top-level `destination` on that decision.
-Use the same tuple as `state` and identify a different inventoried visit.
+Identify the inventoried destination visit with the same fields as `state`.
+For a move within one visit, add `id` naming the distinct destination item, such as the Connections heading.
 Include that tuple as `evidence.scope.destination`.
 Keep a shortcut when its point-of-use benefit outweighs the repetition.
 Record no addition when the new cue would cost more attention than it saves.

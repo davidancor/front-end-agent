@@ -257,3 +257,42 @@ for (const driver of ["playwright", "puppeteer"]) {
     });
   });
 }
+
+test("visual inspection closes only the reviewed image and accounts for its words", t => {
+  const r=makeRun();
+  t.after(()=>fs.rmSync(r.dir,{recursive:true,force:true}));
+  r.window.inventory.items = [...items,{id:"logo",kind:"img",text:"",name:"Meta",inspect:true}];
+  r.write("ledger",r.ledger);
+  const decision={state,action:"keep",reason:"Identify the connector",targets:[{id:"logo"}]};
+  r.decisions.decisions.push(decision);
+  r.write("decisions",r.decisions);
+  assert.equal(r.rank().status,2);
+  r.decisions.inspections=[{id:"logo",state,file:"observation.txt",observation:"Two printed words",text:"Meta Instagram"}];
+  decision.targets[0].words=[0,1];
+  r.write("decisions",r.decisions);
+  assert.equal(r.rank().status,2);
+  decision.targets[0].words=[0,2];
+  r.write("decisions",r.decisions);
+  assert.equal(r.rank().status,0);
+});
+
+test("move the plug beside Connections only with an inspected heading", t=>{
+  const r=makeRun();
+  t.after(()=>fs.rmSync(r.dir,{recursive:true,force:true}));
+  const keep=r.decisions.decisions.find(d=>d.targets[0].id==="plug");
+  keep.targets=[{id:"heading"}];
+  const proposal=r.proposal;
+  const change="Move the plug beside Connections";
+  r.write("findings",[{...findings[0],fix:change}]);
+  Object.assign(proposal,{action:"relocate",targets:[{id:"plug"}],change});
+  Object.assign(proposal.evidence.checks,{
+    destination:"Names the page",destination_inventory:"One heading, no other icons",
+    placement:"The plug identifies Connections",retained:"Keep heading text and accessible name"
+  });
+  for(const [id,status] of [["heading",0],["plug",2],["unknown",2]]) {
+    proposal.destination={...state,id};
+    bindProof(proposal);
+    r.write("decisions",r.decisions);
+    exits(r.select(),status);
+  }
+});
