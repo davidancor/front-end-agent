@@ -155,7 +155,7 @@ function verifyFailedWalk({ failing }) {
   assert.strictEqual(error.step, "s1");
   assert.ok(error.message.includes("no visible element"), `literal message: ${error.message}`);
   assert.ok(fs.existsSync(path.join(failing.line.run_dir, error.screenshot)), "screenshot at the failure");
-  assert.strictEqual(entries[2].totals.clicks, 4, "the walk after the failure ran to the end");
+  assert.strictEqual(entries[2].totals.clicks, 5, "the next walk includes consent and four task clicks");
   assert.deepStrictEqual(entries[2].expectations.map((x) => x.state), ["pass", "pass"]);
   assert.strictEqual(failing.ledger.result.errors, 1);
   assert.ok(failing.stderr.includes("failed at step s1"), "the failure is also printed");
