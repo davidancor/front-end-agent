@@ -10,6 +10,8 @@ metadata:
 
 # Interface writing
 
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Account for every word in context. Preserve consequences, permissions, recovery and accessible labels. Mark browser and site coverage unchecked for source-only work.
+
 Clear and brief beats clever; consistent beats varied. The best error message is the interaction redesigned so the error cannot happen.
 
 How copy renders (capitalization via `text-transform`, truncation, smart punctuation) belongs to `better-typography`. Error markup and announcements (`aria-invalid`, live regions) belong to `better-accessibility`. Room for translated strings belongs to `better-layout`.

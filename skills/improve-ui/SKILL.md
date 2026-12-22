@@ -10,7 +10,9 @@ metadata:
 
 # improve-ui
 
-Resolve `FRONT_END_ROOT` before running commands. Use the checkout two levels above this `SKILL.md` directory if it contains `scripts/package.json`. When the skill was copied by an installer, use the retained front-end-agent checkout. Set `FRONT_END_ROOT` to that absolute path and run commands from the project under review.
+Read the [customer effort rules](references/customer-effort.md) before judging or changing the interface. Own the inventory, site checks and decisions. A direct signed-in call still requires the app evidence gate before ranking.
+
+Use the plugin root two levels above this skill directory as `FRONT_END_ROOT`. For a copied skill, resolve the retained release checkout. Before any review command, run `node "$FRONT_END_ROOT/scripts/verify-release.js" "$FRONT_END_ROOT" "<absolute loaded SKILL.md>"`. Use the approved manifest for managed installations. Stop on a mismatch. Run commands from the project under review.
 
 One review of one funnel. The data says where it hurts. The walk shows why, one window at a time. Public rivals show what else is possible. Signed-in app fixtures prove whether the task works. Every suggestion ties to one stage, one window, and one number.
 
@@ -46,7 +48,7 @@ node "${FRONT_END_ROOT}/scripts/experience.js" "<funnel.json>" --stage "<stage i
    - the layout checklist: one table per window, by `lenses/layout.md`. Method `heuristic-evaluation`
 
    A method that cannot run says why in one line. Write every finding in the shape below.
-8. **Suggest.** Read [rank.md](rank.md). It orders the findings, gives each a code, and saves them to `<run-dir>/findings.json`. Check that file before the board is built:
+8. **Suggest.** Before ranking, complete the [decision records](references/decisions.md) for each visit and verify coverage. Bind each final code to one exact proposal. Read [rank.md](rank.md). It orders the findings, gives each a code, and saves them to `<run-dir>/findings.json`. Check that file before the board is built:
 
 ```bash
 node "${FRONT_END_ROOT}/scripts/check-findings.js" "<run-dir>/findings.json"
@@ -68,7 +70,7 @@ node "${FRONT_END_ROOT}/scripts/check-handoff.js" "<run-dir>/handoff.json"
 ```
 
 It prints one JSON line, `{ok, count, problems}`, and exits 2 when the file is not valid. The review ends at `handoff.json`. Give its path to the user or to the conversion-review workflow they configured.
-11. **Design.** Hand the picked findings to the `design` skill, section "An existing page". Mobbin comes in there, for the picked problems only. When the user asks for a build plan, write one per pick with [references/plan-template.md](references/plan-template.md), under `design-plans/` in the repo.
+11. **Design.** Validate the handoff first. Only implement eligible changes with explicit authorization. Hand the picked findings to the `design` skill, section "An existing page". Mobbin comes in there, for the picked problems only. When the user asks for a build plan, write one per pick with [references/plan-template.md](references/plan-template.md), under `design-plans/` in the repo.
 
 ## A finding
 
@@ -117,4 +119,4 @@ The funnel board is the report. Under it, in chat, write five lines at most:
 - Accessibility findings are in. The ledger holds the axe results and the tab order.
 - No limit on the number of findings. The board leads with the top five.
 - Public rivals are walked before any pick, at step 5. Mobbin screens come in `design`, for the picked problems only.
-- A review asked through `better-ui` or `design` lands here first.
+- Start signed-in reviews with `product-ux`. Public reviews enter here directly.

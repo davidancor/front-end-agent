@@ -10,7 +10,9 @@ metadata:
 
 # verify-ui
 
-Resolve `FRONT_END_ROOT` before running commands. Use the checkout two levels above this `SKILL.md` directory if it contains `scripts/package.json`. When the skill was copied by an installer, use the retained front-end-agent checkout. Set `FRONT_END_ROOT` to that absolute path and run commands from the project under review.
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Repeat the task and compare outcomes and effort. Verify every retained action and essential message remains accessible.
+
+Use the plugin root two levels above this skill directory as `FRONT_END_ROOT`. For a copied skill, resolve the retained release checkout. Before any review command, run `node "$FRONT_END_ROOT/scripts/verify-release.js" "$FRONT_END_ROOT" "<absolute loaded SKILL.md>"`. Use the approved manifest for managed installations. Stop on a mismatch. Run commands from the project under review.
 
 A page is done when a dark 2x screenshot and one DOM assertion are saved in the repo. "It compiles" and "serves 200" are not proof. The script is `node "${FRONT_END_ROOT}/scripts/shot.js"`. Run it with no arguments for usage.
 
@@ -30,10 +32,10 @@ Exit 1 means an approved expectation drifted or a total went over its baseline. 
    Then compare the windows with the review run the fix came from:
 
 ```bash
-node "${FRONT_END_ROOT}/scripts/window-diff.js" "<review run-dir>" "<this run-dir>"
+node "${FRONT_END_ROOT}/scripts/window-diff.js" "<review run-dir>" "<this run-dir>" --expected "<approved experiences>"
 ```
 
-   Exit 1 means a window or the whole walk now costs more taps and keys. The page is not done. Report each picked window's first line before and after, and whether it now answers the question in the review's `windows.json`.
+   Follow the [verified outcome requirements](evidence.md). Add `--app` for signed-in tasks. Exit 2 means evidence failed. Exit 1 means clicks, keys, scrolling or total steps increased. The page is not done. Report each picked window's first line before and after, and whether it now answers the question in the review's `windows.json`.
    Read each row whose `changed` is `control moved` or `control left the screen`. Name the control and its old and new place. A moved control does not make the diff exit 1. Exit 1 stays on cost, the line above. The primary control is the one the walk taps to leave the window. An approved move still needs a cue in the page: a pointer, a notice, or a toggle back.
 5. Pick a selector that proves the change: the new heading's text, the component's `data-component` attribute, the button label. Never `body`.
 6. Capture at 1280, then at 375:

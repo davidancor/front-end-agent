@@ -10,6 +10,8 @@ metadata:
 
 # product-ux
 
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Identify the actor, task and saved result. Check empty, loading, populated and recoverable error states before the shared review.
+
 1. Resolve the project and customer through [brand](../brand/SKILL.md). Take the task from the request and the actor, route, fixture, and expected exit from the project's verification guide.
 2. Read the feature map and its linked behavioral record. Establish what proves completion for the selected workspace and object. Use the saved result after reload when the task persists data.
 3. Pass the task to [improve-ui](../improve-ui/SKILL.md#signed-in-apps) with `surface: "app"`. Use its evidence gate, lenses, ranking, board, and handoff. Report the blocker if any required proof is missing.

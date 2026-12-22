@@ -107,11 +107,20 @@ const phrase = (file, text) => (P) => mustContain(P, path.join(P, ...file), text
 
 const brandFirst = (P) => BRAND_FIRST.forEach((name) => mustContain(P, skillFile(P, name), "Resolve the brand with the `brand` skill"));
 
+function routing(P, text = read(path.join(P, "agents/front-end.md"))) {
+  const signed = [...text.matchAll(/Signed-in reviews follow \`([^\`]+)\`/gi)];
+  const direct = [...text.matchAll(/Public reviews follow \`([^\`]+)\` directly/gi)];
+  if (signed.length !== 1 || signed[0][1] !== "product-ux → improve-ui" ||
+      direct.length !== 1 || direct[0][1] !== "improve-ui" ||
+      /(?:a review ask|(?:all|any|every) reviews?|whichever skill)[^.\n]*(?:improve-ui|product-ux)/i.test(text))
+    throw new Error("Ambiguous public or signed-in review routing");
+}
+
 module.exports = [
   ["frontmatter", frontmatter],
   ["links", links],
   ["brand-first", brandFirst],
-  ["routing", phrase(["agents", "front-end.md"], "A review ask goes to `improve-ui`")],
+  ["routing", routing],
   ["existing-page", phrase(["skills", "design", "SKILL.md"], "## An existing page")],
   ["report-line", phrase(["skills", "improve-ui", "SKILL.md"], "`ran: steps` or `loaded, not run: reason`")],
   ["rerun", phrase(["skills", "verify-ui", "SKILL.md"], "experience.js")],

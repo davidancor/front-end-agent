@@ -10,7 +10,9 @@ metadata:
 
 # design
 
-Resolve `FRONT_END_ROOT` before running commands. Use the checkout two levels above this `SKILL.md` directory if it contains `scripts/package.json`. When the skill was copied by an installer, use the retained front-end-agent checkout. Set `FRONT_END_ROOT` to that absolute path and run commands from the project under review.
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Apply the questions before drawing and again after rendering. Show where the main action lands.
+
+Use the plugin root two levels above this skill directory as `FRONT_END_ROOT`. For a copied skill, resolve the retained release checkout. Before any review command, run `node "$FRONT_END_ROOT/scripts/verify-release.js" "$FRONT_END_ROOT" "<absolute loaded SKILL.md>"`. Use the approved manifest for managed installations. Stop on a mismatch. Run commands from the project under review.
 
 Brief, direction, three mockups, one pick. The output is a direction note and one chosen mockup image. Build work must match that image.
 
@@ -46,7 +48,7 @@ Brief, direction, three mockups, one pick. The output is a direction note and on
 
 ## An existing page
 
-Use this path when the page already exists, or when `improve-ui` hands over picked findings. A review ask with nothing picked yet goes to `improve-ui` first.
+Use this path when the page already exists, or when `improve-ui` hands over picked findings. A review ask with nothing picked yet starts with `product-ux` for signed-in tasks and `improve-ui` for public tasks.
 
 1. Today. Take the window screenshots of the picked windows from the review run, `<repo>/.verify/front-end/<run-id>/`, and the visitor's question for each from its `windows.json`. With none, run `scripts/experience.js` first. Today's window is card 0 on the pick page.
 2. References. Start with the rival windows at the same step, from `<run-id>/rivals/`. They are the same visitor on a real product. Then Mobbin, for the picked problems only. Run the `references` skill once per problem, and describe the pattern that solves it. A flow's count from Mobbin is screens, never clicks.

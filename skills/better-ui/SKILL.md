@@ -10,10 +10,12 @@ metadata:
 
 # UI polish
 
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Check attention, familiar symbols, contrast and hit areas. Justify emphasis against the main action.
+
 ## Before you start
 
 1. Resolve the brand with the `brand` skill. Read the verify skill and the saved funnel map it hands over.
-2. A review ask, such as "suggest ways to improve" or "what is wrong with this page", goes to `improve-ui`. It walks the page and sends the polish findings back here.
+2. A review ask, such as "suggest ways to improve" or "what is wrong with this page", starts with `product-ux` for signed-in tasks and `improve-ui` for public tasks. It walks the page and sends the polish findings back here.
 3. To check a state in a browser, run the saved experiences with `scripts/experience.js`. Do not write a new browser script.
 4. Read `design_md` and `tokens_css` from the brand hand-over. Every value in this file yields to a token the guide defines. Name that token in the After column of each finding.
 

@@ -222,14 +222,91 @@ function probeInPage(el) {
   };
 }
 
-// Returns the pixels moved. Zero when the target is already fully inside the viewport.
+// Read the whole rendered DOM, including content clipped by the viewport or a panel.
+// Never read field values. A partial capture cannot authorize edits.
+const inventoryInPage = inPage(async function ({ norm, sized, roleOf, nameOf }) {
+  const items = [], incomplete = new Set();
+  const clean = value => norm(value).replace(/\b[\w.+-]+@[\w.-]+\.[a-z]+\b/gi, "[email]")
+    .replace(/\b(?:bearer\s+\S+|[\w-]{32,}|(?:\d[ -]?){10,})/gi, "[redacted]");
+  const root = document.scrollingElement;
+  const panels = [root];
+  const seen = new Map();
+  function collect() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+      if (el.closest("script,style,template,noscript,textarea,[contenteditable],[data-sensitive],[data-private]")) continue;
+      if (!el.checkVisibility({visibilityProperty:true, opacityProperty:true})) continue;
+      const isText = el !== node;
+      const text = isText ? clean(node.nodeValue) : "";
+      if (isText && !text) continue;
+      if (!isText && !sized(el)) continue;
+      if (el.matches("iframe,canvas,img,video,[aria-rowcount],[aria-setsize],[data-virtualized]") || el.shadowRoot)
+        incomplete.add("Inspect " + el.localName + " content and unmounted items");
+      if (!isText && el !== root && !panels.includes(el) &&
+          ((el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) ||
+           (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)))) panels.push(el);
+      const role = isText ? "text" : roleOf(el);
+      const kind = role || el.localName;
+      if (!isText && !role && !el.matches("svg,canvas,video,iframe,section,article,details,[aria-label],[tabindex],div,span,i")) continue;
+      if (!isText && !role && el.matches("div,span,i") && !el.matches("[aria-label],[tabindex]")) {
+        const css = getComputedStyle(el);
+        if (css.backgroundImage === "none" && !(el.matches("div") && (css.borderTopWidth !== "0px" || css.boxShadow !== "none"))) continue;
+      }
+      const name = isText || el.querySelector("[data-sensitive],[data-private],[contenteditable]") ? "" : clean(nameOf(el, role));
+      const signature = JSON.stringify([kind,text,name]);
+      if (seen.has(node)) {
+        if (seen.get(node) !== signature) incomplete.add("Content changed during inspection");
+        continue;
+      }
+      seen.set(node, signature);
+      items.push({id:String(items.length+1), kind, text, name});
+    }
+  }
+  collect();
+  // Detect lazy rendering without treating a diagnostic scroll as customer work.
+  const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const original = panels.map(el => [el, el.scrollLeft, el.scrollTop]);
+  try {
+    for (const [el, x, y] of original) {
+      const right = el.scrollWidth - el.clientWidth, end = el.scrollHeight - el.clientHeight;
+      if (!right && !end) continue;
+      el.scrollTo({left:right,top:end,behavior:"instant"});
+      await frame();
+      collect();
+      if (el.scrollHeight - el.clientHeight !== end || el.scrollWidth - el.clientWidth !== right)
+        incomplete.add("Scroll range changed during inspection");
+      el.scrollTo({left:x,top:y,behavior:"instant"});
+    }
+    if (panels.length !== original.length) incomplete.add("New scroll panel appeared during inspection");
+  } finally {
+    for (const [el,x,y] of original) {
+      el.scrollTo({left:x,top:y,behavior:"instant"});
+      if (!el.isConnected || el.scrollTop !== y || el.scrollLeft !== x) throw Error("Could not restore inspected scroll position");
+    }
+  }
+  return {items, incomplete:[...incomplete]};
+});
+
 function scrollToTarget(el) {
   const r = el.getBoundingClientRect();
-  if (r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth) return 0;
-  const x = scrollX;
-  const y = scrollY;
-  el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-  return Math.round(Math.abs(scrollY - y) + Math.abs(scrollX - x));
+  const root = document.scrollingElement;
+  let visible = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  const offsets = [[root, root.scrollLeft, root.scrollTop]];
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+    const css = getComputedStyle(p);
+    const box = p.getBoundingClientRect();
+    const left = box.left + p.clientLeft, top = box.top + p.clientTop;
+    if (css.overflowX !== "visible" && (r.left < left || r.right > left + p.clientWidth)) visible = false;
+    if (css.overflowY !== "visible" && (r.top < top || r.bottom > top + p.clientHeight)) visible = false;
+    offsets.push([p, p.scrollLeft, p.scrollTop]);
+  }
+  if (visible) return 0;
+  el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+  const distance = offsets.reduce((sum,[p,x,y]) => sum + Math.abs(p.scrollLeft-x) + Math.abs(p.scrollTop-y), 0);
+  if (!Number.isFinite(distance)) throw Error("Scroll measurement unavailable");
+  return distance;
 }
 
 // Where a tap lands: the center of the first line box of el that a tap there reaches. A link that wraps has a
@@ -268,4 +345,4 @@ function readInPage(el, prop) {
   return prop === "value" ? String(el.value ?? "") : (el.innerText ?? el.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-module.exports = { inPage, findInPage, controlsInPage, effectInPage, windowInPage, probeInPage, scrollToTarget, tapPoint, focusTarget, focusAndSelect, scrollPage, readInPage };
+module.exports = { inventoryInPage, inPage, findInPage, controlsInPage, effectInPage, windowInPage, probeInPage, scrollToTarget, tapPoint, focusTarget, focusAndSelect, scrollPage, readInPage };

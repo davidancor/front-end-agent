@@ -10,6 +10,8 @@ metadata:
 
 # Variants
 
+Read the [customer effort rules](../improve-ui/references/customer-effort.md) before judging or changing the interface. Compare density and recognition cues against the same task. Preserve the customer's selection and outcome.
+
 This skill takes one described piece of UI and builds three versions that differ on purpose. They go behind a picker in the real page, so you can flip between them and choose.
 
 Every other skill here judges. This one produces candidates and hands the decision back. Reviewing existing UI is `improve-ui`, and it does not pick the winner.
