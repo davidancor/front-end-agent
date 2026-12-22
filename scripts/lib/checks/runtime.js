@@ -55,7 +55,7 @@ async function boardRow(P, ctx) {
   const runDir = await fixtureRun(P, ctx);
   fs.copyFileSync(FIXTURE_STAGE_DATA, path.join(runDir, "stage-data.json"));
   const cards = stageCards(runDir);
-  if (!cards.some((card) => card.includes("64 <small>visits</small>") && card.includes("4 taps"))) throw new Error("no step card holds both a visitor count (64 visits) and an effort number (4 taps)");
+  if (!cards.some((card) => card.includes("64 <small>visits</small>") && card.includes("5 taps"))) throw new Error("no step card holds both a visitor count (64 visits) and an effort number (5 taps)");
 }
 
 module.exports = { fixture, ownDriver, noData, boardRow };

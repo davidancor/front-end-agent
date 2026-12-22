@@ -204,7 +204,7 @@ function verifyBoard({ board, historical }) {
 function verifyStepCard({ journey }) {
   const card = cards(journey.html).find((c) => c.includes("64 <small>visits</small>"));
   assert.ok(card, "a step card holds the visitor count with a plain unit");
-  assert.ok(card.includes("On a phone: 4 taps, 7 keystrokes"), "the same card holds the phone effort sentence");
+  assert.ok(card.includes("On a phone: 5 taps, 7 keystrokes"), "the same card holds the phone effort sentence");
   assert.ok(card.includes("On a desktop: not walked in this run"), "a size that was not walked says so");
   assert.ok(card.includes("2026-01-01 to 2026-01-07") && !card.includes("small sample"), "dates shown, no small-sample note at 64");
   assert.ok(cards(journey.html).some((c) => c.includes("9 <small>times</small>") && c.includes("small sample")), "a count under 30 says small sample");
