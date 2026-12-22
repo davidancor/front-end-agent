@@ -291,11 +291,23 @@ def checks(files, symlinks=()):
     ]
 
 
+def version_problems(files, requested):
+    problems = []
+    version = manifest_version(files, problems)
+    if requested != version:
+        problems.append(f"requested {requested}, manifest declares {version}")
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--version", help="expected release version")
     args = parser.parse_args(argv)
-    results = checks(*tree_files(args.root))
+    files, symlinks = tree_files(args.root)
+    results = list(checks(files, symlinks))
+    if args.version:
+        results.append(("RC11", "Requested release", version_problems(files, args.version)))
     for code, label, problems in results:
         print(f"{code} {'FAIL' if problems else 'PASS'} {label}")
         for problem in problems:

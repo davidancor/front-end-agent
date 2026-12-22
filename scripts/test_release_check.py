@@ -41,7 +41,8 @@ def test_product_ux_is_an_original_release_skill(catalog):
     path = "skills/product-ux/SKILL.md"
     assert "product-ux" in CHECK["ORIGINAL"]
     assert path in catalog
-    assert json.loads(catalog[".claude-plugin/plugin.json"])["version"] == "0.10.0"
+    version = json.loads(catalog[".claude-plugin/plugin.json"])["version"]
+    assert CHECK["yaml"].safe_load(catalog[path].decode().split("---", 2)[1])["metadata"]["version"] == version
     del catalog[path]
     assert any("product-ux" in error for error in result(catalog, "RC9"))
     assert f"{path}: missing" in result(catalog, "RC10")
@@ -137,3 +138,12 @@ def test_symlinked_folder_is_reported_and_not_read(tmp_path, capsys, layout):
     printed = capsys.readouterr().out
     assert "docs: symlink" in printed
     assert "docs/guide.md" not in printed
+
+
+def test_requested_release_version(catalog):
+    version = json.loads(catalog[".claude-plugin/plugin.json"])["version"]
+    assert CHECK["version_problems"](catalog, version) == []
+    assert CHECK["version_problems"](catalog, "999.0.0")
+    path = "skills/product-ux/SKILL.md"
+    catalog[path] = catalog[path].replace(version.encode(), b"999.0.0")
+    assert any(path in error for error in result(catalog, "RC10"))

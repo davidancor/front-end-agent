@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+, Chromium, and jq for review evidence."
 metadata:
   author: "David Ancor"
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # improve-ui
