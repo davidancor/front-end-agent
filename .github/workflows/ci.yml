@@ -29,4 +29,6 @@ jobs:
           python scripts/release-check.py
           python -m pytest scripts/test_release_check.py -q
       - name: Run browser and skill checks
-        run: node scripts/check.js
+        run: |
+          node --test scripts/tests/route-map.test.js
+          node scripts/check.js

@@ -1,6 +1,6 @@
 # Front End Agent
 
-Version 0.11.0 ships 15 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
+Version 0.12.0 ships 15 skills and 1 agent for mapping customer journeys, reviewing a live interface, designing changes, and verifying them in a browser. A review records the steps a visitor takes, measures their effort, and ties each proposed change to browser evidence.
 
 ## Install
 
@@ -76,7 +76,7 @@ Use `product-ux` to ask whether a signed-in member can finish a named task. Star
 | [boardui](skills/boardui/SKILL.md) | Install and use BoardUI components |
 | [brand](skills/brand/SKILL.md) | Resolve the project, its design kit, and its evidence |
 | [design](skills/design/SKILL.md) | Choose a visual direction and compare mockups |
-| [funnels](skills/funnels/SKILL.md) | Map journeys and define runnable walks |
+| [funnels](skills/funnels/SKILL.md) | Map journeys, read every signed-in page and link from a Next.js source, and define runnable walks |
 | [kit](skills/kit/SKILL.md) | Build and audit a design kit |
 | [product-ux](skills/product-ux/SKILL.md) | Prove a signed-in member can complete a named task |
 | [references](skills/references/SKILL.md) | Gather examples and compare rival journeys |

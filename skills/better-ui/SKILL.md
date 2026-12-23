@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires access to the project source and a browser for visual checks."
 metadata:
   author: "David Ancor"
-  version: "0.11.0"
+  version: "0.12.0"
 ---
 
 # UI polish

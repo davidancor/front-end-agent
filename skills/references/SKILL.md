@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+, Python 3, and Chromium for local captures. Mobbin is optional."
 metadata:
   author: "David Ancor"
-  version: "0.11.0"
+  version: "0.12.0"
 ---
 
 # references

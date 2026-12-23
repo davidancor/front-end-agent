@@ -27,6 +27,9 @@ The expected selector must identify the intended workspace and actor. Assert the
 node "${FRONT_END_ROOT}/scripts/experience.js" "<state experience.json>" --base "<origin>" --repo "<repo>" --out "<run evidence>" --driver "<driver>" --sizes phone,desktop --themes dark --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>"
 ```
 
+When the task moves between pages, list each one: `--expect-path "/orders,/orders/42"`. The walk may stop only on a listed page.
+Name the exact object in the address, and choose a selector that shows on every listed page at both sizes, such as the workspace name.
+
 Require state restoration before capture. Check origin, pathname, and workspace on protected pages, including secondary tabs.
 Reject invalid, foreign, expired, or unsupported state. Stop on any sign-in redirect, missing assertion, or failed state exit.
 Keep storage state and raw identities out of evidence. Save a redacted failure reason and withhold scoring and handoff.

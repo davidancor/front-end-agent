@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires access to the product copy or interface."
 metadata:
   author: "David Ancor"
-  version: "0.11.0"
+  version: "0.12.0"
 ---
 
 # Interface writing

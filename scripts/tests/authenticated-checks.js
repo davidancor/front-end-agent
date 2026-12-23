@@ -31,9 +31,9 @@ function writeMove(dir) {
     schema_version: 1, name: "move", status: "approved", goal: "See the selected approver on the review", path: "/member",
     read: { version: { css: "#waiting", prop: "text" } },
     steps: [
-      { id: "open", do: "click", on: { role: "link", name: "Review" } },
+      { id: "open", do: "click", on: { role: "link", name: "Review" }, window: "review" },
       { id: "version", do: "expect", read: "version", matches: "^Version 7 waits$" },
-      { id: "shown", do: "shot", window: "review" },
+      { id: "shown", do: "shot" },
     ],
   });
 }
