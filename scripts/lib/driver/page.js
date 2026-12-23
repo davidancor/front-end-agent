@@ -115,19 +115,21 @@ function wrapPage(page, events, hooks) {
   async function assertEvidence(wait = false) {
     if (!auth) return;
     if (popupCount) throw new Error(AUTH_FAILURE);
-    const deadline = Date.now() + (wait ? PAINT_CAP_MS : 0);
+    // Between two listed pages the marker is gone for a moment, so a walk that moves always waits for it.
+    const patient = wait || auth.pathnames.length > 1;
+    const deadline = Date.now() + (patient ? PAINT_CAP_MS : 0);
     do {
       assertTarget(auth, page.url());
-      const proved = await page.evaluate(({ pathname, selector }) => {
-        return location.pathname === pathname && Boolean(document.querySelector(selector)?.checkVisibility({
+      const proved = await page.evaluate(({ pathnames, selector }) => {
+        return pathnames.includes(location.pathname) && Boolean(document.querySelector(selector)?.checkVisibility({
           visibilityProperty: true, opacityProperty: true,
         }));
-      }, { pathname: auth.pathname, selector: auth.selector }).catch(() => false);
+      }, { pathnames: auth.pathnames, selector: auth.selector }).catch(() => false);
       if (proved) {
         assertTarget(auth, page.url());
         return;
       }
-      if (wait) await sleep(PAINT_POLL_MS);
+      if (patient) await sleep(PAINT_POLL_MS);
     } while (Date.now() < deadline);
     throw new Error(AUTH_FAILURE);
   }

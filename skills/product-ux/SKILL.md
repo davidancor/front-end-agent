@@ -1,6 +1,6 @@
 ---
 name: product-ux
-description: "Review whether a signed-in member can finish a named task in a protected app workspace. Use for authenticated workflow reviews, such as verifying a connection, deciding a waiting version, or building a deck."
+description: "Review whether a signed-in member can finish a named task in a protected app workspace. Use for authenticated workflow reviews, such as verifying a connection, deciding a waiting version, or building a deck, and for the navigation across a whole signed-in app."
 license: MIT
 compatibility: "Requires Node.js 22.12+, Chromium, and a project verification skill with disposable local fixtures."
 metadata:
@@ -14,6 +14,7 @@ Read the [customer effort rules](../improve-ui/references/customer-effort.md) be
 
 1. Resolve the project and customer through [brand](../brand/SKILL.md). Take the task from the request and the actor, route, fixture, and expected exit from the project's verification guide.
 2. Read the feature map and its linked behavioral record. Establish what proves completion for the selected workspace and object. Use the saved result after reload when the task persists data.
+   For a Next.js App Router repo, run [route-map.js](../funnels/route-map.md) with the saved funnels. List the moves that lead into, through and out of the task. Walk each one the customer takes. A request about the whole app's navigation starts here: take its tasks from the checks, one at a time.
 3. Pass the task to [improve-ui](../improve-ui/SKILL.md#signed-in-apps) with `surface: "app"`. Use its evidence gate, lenses, ranking, board, and handoff. Report the blocker if any required proof is missing.
 4. Run `check-handoff.js --app` on the handoff file. For numeric loss, pass the board's trusted aggregate file with `--cohort-evidence`. See the [app evidence commands](../improve-ui/references/app-evidence.md#prove-the-app-task-before-scoring).
 

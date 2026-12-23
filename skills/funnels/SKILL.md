@@ -38,6 +38,14 @@ node "${FRONT_END_ROOT}/scripts/site-map.js" "<url>" --out "<run-dir>/site-map" 
 
    It writes `site-map.json` and `site-map.mmd`, and drafts walks. Exit 1 means a page failed to load. Name each such page in the report. Every draft keeps `status` `proposed` until the user approves the map. Use the drafts as the start of step 5.
 
+   The crawl stops at the sign-in. For a Next.js App Router repo, list every page from the source too. Add `--funnels "<verify skill>/funnels"` when the repo has saved funnels:
+
+```bash
+node "${FRONT_END_ROOT}/scripts/route-map.js" "<repo>" --out "<run-dir>/route-map"
+```
+
+   Read `route-map.json` by [route-map.md](route-map.md). It turns the list into journeys to map and walks to write. Exit 2 means the repo has no App Router folder. Say so, and list the pages from the feature map.
+
    Then read [funnel-map.md](funnel-map.md). List every journey in the repo, one funnel per goal. The list includes the search entry, the offer, and the lead capture, not only the brand's main conversion. Write each as a funnel file that passes `${FRONT_END_ROOT}/scripts/schemas/funnel.schema.json`. Give each funnel a plain `title` and each stage a plain `label`. Write the seven optional stage fields: `goal`, `action`, `place`, `thought`, `mood`, `pain`, `chance`. `thought`, `mood`, and `pain` with no evidence say "no evidence", never an invented line.
 4. The numbers. Read [sources/README.md](sources/README.md), then the file for each source the brand has. Write the doors and the numbers for each stage straight into `<run-dir>/stage-data.json`. Pages the owner ruled out of the door rank, such as a careers page, go in `<verify skill>/funnels/doors.json` as `{ "exclude": ["/careers"], "why": "<the owner's words, dated>" }`.
 

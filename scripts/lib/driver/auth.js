@@ -2,7 +2,7 @@
 const fs = require("fs");
 
 const AUTH_FLAGS = ["storage-state", "expect-selector", "expect-path"];
-const AUTH_ARGS = "[--storage-state <file> --expect-selector <css> --expect-path <pathname>]";
+const AUTH_ARGS = "[--storage-state <file> --expect-selector <css> --expect-path <pathname[,pathname]>]";
 const AUTH_FAILURE = "Signed-in evidence unavailable for the expected fixture workspace.";
 
 function urlOf(value) {
@@ -28,8 +28,9 @@ function loadAuth(flags, target) {
     || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
     throw new Error("Signed-in capture requires a loopback fixture origin.");
   }
-  const pathname = flags["expect-path"];
-  if (!pathname.startsWith("/") || urlOf(url.origin + pathname)?.pathname !== pathname || loginPath(pathname)) {
+  // The page the walk starts on, then each page it may move to.
+  const pathnames = flags["expect-path"].split(",");
+  if (pathnames.some((p) => !p.startsWith("/") || urlOf(url.origin + p)?.pathname !== p || loginPath(p))) {
     throw new Error("Signed-in capture requires a protected --expect-path pathname.");
   }
 
@@ -59,7 +60,7 @@ function loadAuth(flags, target) {
   }
   const storage = state.origins[0]?.localStorage || [];
   if (!state.cookies.length && !storage.length) throw new Error("Storage state has no fixture session data.");
-  return { origin: url.origin, pathname, selector: flags["expect-selector"], cookies: state.cookies, storage };
+  return { origin: url.origin, pathnames, selector: flags["expect-selector"], cookies: state.cookies, storage };
 }
 
 function loginPath(pathname) {
@@ -69,7 +70,7 @@ function loginPath(pathname) {
 function assertTarget(auth, target) {
   if (!auth) return;
   const url = urlOf(target);
-  if (url?.origin !== auth.origin || url.username || url.password || url.pathname !== auth.pathname) {
+  if (url?.origin !== auth.origin || url.username || url.password || !auth.pathnames.includes(url.pathname)) {
     throw new Error(AUTH_FAILURE);
   }
 }

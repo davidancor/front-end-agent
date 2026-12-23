@@ -25,6 +25,19 @@ function writeJson(dir, name, data) {
   return file;
 }
 
+// The same member moves to a second page by a link on the first.
+function writeMove(dir) {
+  return writeJson(dir, "move", {
+    schema_version: 1, name: "move", status: "approved", goal: "See the selected approver on the review", path: "/member",
+    read: { version: { css: "#waiting", prop: "text" } },
+    steps: [
+      { id: "open", do: "click", on: { role: "link", name: "Review" } },
+      { id: "version", do: "expect", read: "version", matches: "^Version 7 waits$" },
+      { id: "shown", do: "shot", window: "review" },
+    ],
+  });
+}
+
 function writeExperience(dir) {
   return writeJson(dir, "member", {
     schema_version: 1, name: "member", status: "approved", goal: "See the selected approver", path: "/member",
@@ -49,6 +62,7 @@ test("signed-in CLI validates before opening a browser", async (t) => {
   for (const [label, script, args, reason] of [
     ["experience rejects a sweep", "experience.js", [...walk, "--sweep", ...auth(valid)], /sweep/i],
     ["experience rejects a wrong origin", "experience.js", [...walk, ...auth(foreign)], /fixture origin/i],
+    ["experience rejects a sign-in page in the list", "experience.js", [...walk, ...auth(valid).slice(0, -1), "/member,/sign-in"], /protected/i],
     ["shot rejects a wrong origin", "shot.js", [origin + "/member", png, ...auth(foreign)], /fixture origin/i],
   ]) {
     await t.test(label, async () => {
@@ -98,7 +112,8 @@ test("authenticated review on a local HTTP fixture", async (t) => {
         }
       </script>` : "";
     res.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">
-      <title>Review fixture</title><main><h1>Review fixture</h1><button hidden>Open decision</button>${marker}</main>
+      <title>Review fixture</title><main><h1>Review fixture</h1><button hidden>Open decision</button> <a href="/other">Review</a>${marker}
+      ${pathname === "/other" ? "<h2 id=\"waiting\">Version 7 waits</h2>\n<p>Two checks passed</p>\n<p>Sent today</p>" : ""}</main>
       <img hidden alt="" src="${foreignOrigin}/unexpected">`);
   });
   let foreignRequests = 0;
@@ -124,14 +139,15 @@ test("authenticated review on a local HTTP fixture", async (t) => {
   const missingStorage = writeJson(root, "missing-marker-state", { ...state, origins: [] });
   const wrongOrigin = writeJson(root, "wrong-origin-state", { ...state, origin: foreignOrigin });
   const experience = writeExperience(root);
+  const move = writeMove(root);
 
-  async function invoke(driver, label, { file = valid, width = 1280, both = false, target = origin, sweep = false } = {}) {
+  async function invoke(driver, label, { file = valid, width = 1280, both = false, target = origin, sweep = false, walk = experience, paths = "/member" } = {}) {
     const out = path.join(root, `${driver}-${label}`);
     const png = path.join(out, `member-${width}.png`);
-    const auth = ["--storage-state", file, "--expect-selector", MARKER, "--expect-path", "/member"];
+    const auth = ["--storage-state", file, "--expect-selector", MARKER, "--expect-path", paths];
     const run = driver === "shot"
       ? await runScript("shot.js", [target + "/member", png, "--width", String(width), "--selector", MARKER, "--regex", `^${MEMBER}$`, ...auth])
-      : await runScript("experience.js", [experience, "--base", target, "--out", out, "--driver", driver,
+      : await runScript("experience.js", [walk, "--base", target, "--out", out, "--driver", driver,
         "--sizes", both ? "phone,desktop" : "desktop", "--themes", "dark", "--block-analytics", "on", ...auth, ...(sweep ? ["--sweep"] : [])]);
     const files = fs.existsSync(out)
       ? fs.readdirSync(out, { recursive: true }).map((name) => path.join(out, name)).filter((file) => fs.statSync(file).isFile())
@@ -205,6 +221,18 @@ test("authenticated review on a local HTTP fixture", async (t) => {
         } finally {
           memberVisitsBeforeRedirect = Infinity;
         }
+      });
+    }
+
+    if (driver !== "shot") {
+      await t.test(`${driver}: follows a move to a listed page only`, async () => {
+        const start = requests.length;
+        const run = await invoke(driver, "listed-move", { walk: move, paths: "/member,/other" });
+        checkExit(run, 0);
+        const { experiences: [entry] } = JSON.parse(fs.readFileSync(path.join(JSON.parse(run.stdout).run_dir, "ledger.json"), "utf8"));
+        assert.equal(entry.windows.at(-1).window, "review");
+        assert.ok(requests.slice(start).some(({ pathname, signedIn }) => pathname === "/other" && signedIn), "the walk reached the second page signed in");
+        checkExit(await invoke(driver, "unlisted-move", { walk: move }), 2);
       });
     }
 
