@@ -36,14 +36,20 @@ function decisionCells(finding, historical) {
 }
 
 function topFindingsHtml(findings, historical) {
+  const hasTrace = findings.some((f) => f.traceLabel);
+  const headers = hasTrace
+    ? ["Code", "Step", "Story / Op", "Body", "Method", "Problem", ...DECISION_HEADERS]
+    : ["Code", "Step", "Body", "Method", "Problem", ...DECISION_HEADERS];
   const rows = findings.slice(0, TOP_FINDINGS).map((f) =>
-    [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]);
+    hasTrace
+      ? [esc(f.code), esc(f.stageLabel), esc(f.traceLabel || ""), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]
+      : [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]);
   const eligible = findings.filter((f) => f.decision?.eligible);
   const choices = eligible.length
     ? `<fieldset><legend>Eligible codes</legend>${eligible.map((f) =>
       `<label><input type="checkbox" value="${esc(f.code)}" aria-label="Select ${esc(f.code)}"> ${esc(f.code)}</label>`).join(" ")}<p>Record selected codes in the handoff. Implementation requires explicit approval.</p></fieldset>`
     : "<p>No eligible codes.</p>";
-  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", ...DECISION_HEADERS], rows)}\n${choices}`;
+  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(headers, rows)}\n${choices}`;
 }
 
 function customerHtml(customer) {
@@ -82,8 +88,15 @@ function savedHtml(rows) {
 }
 
 function allFindingsHtml(findings, historical) {
-  const rows = findings.map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
-  return `<h2>Every problem found</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"], rows)}`;
+  const hasTrace = findings.some((f) => f.traceLabel);
+  const headers = hasTrace
+    ? ["Code", "Step", "Story / Op", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"]
+    : ["Code", "Step", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"];
+  const rows = findings.map((f) =>
+    hasTrace
+      ? [esc(f.code), esc(f.stageLabel), esc(f.traceLabel || ""), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]
+      : [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
+  return `<h2>Every problem found</h2>\n${table(headers, rows)}`;
 }
 
 function technicalHtml({ run, technical }) {

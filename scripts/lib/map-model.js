@@ -92,6 +92,16 @@ function hurtsOf(entries, names) {
   return { problems: uniqueProblems(problems), flags: [...new Set(flags)] };
 }
 
+function traceText(item) {
+  const parts = [];
+  if (Array.isArray(item.story_ids) && item.story_ids.length) parts.push(item.story_ids.join(", "));
+  if (Array.isArray(item.use_case_ids) && item.use_case_ids.length) parts.push(item.use_case_ids.join(", "));
+  if (Array.isArray(item.tr_ids) && item.tr_ids.length) parts.push(item.tr_ids.join(", "));
+  if (typeof item.operation_id === "string" && item.operation_id) parts.push(item.operation_id);
+  if (typeof item.ui_hook === "string" && item.ui_hook) parts.push(`#${item.ui_hook}`);
+  return parts.join(" · ");
+}
+
 function stageCard({ stage, index, funnel, data, ctx }) {
   const names = [...new Set(stage.experiences)];
   const entries = names.flatMap((n) => named(ctx.ledger, n));
@@ -101,6 +111,7 @@ function stageCard({ stage, index, funnel, data, ctx }) {
   return {
     n: index + 1,
     label: stage.label || stage.id,
+    trace: traceText(stage),
     observations,
     walked,
     noWalks: stage.experiences.length === 0,
@@ -163,7 +174,7 @@ function buildModel({ ledger, stageData, funnels, findings, app, evidence, decis
     sources: W.sourceNames(sources),
     journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
     historical: !decisions,
-    findings: findings.map((f) => ({ ...f, decision: decisions?.proposals.get(f.code), stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
+    findings: findings.map((f) => ({ ...f, traceLabel: traceText(f), decision: decisions?.proposals.get(f.code), stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
     approving: approvalRows(ledger, "proposed"),
     saved: approvalRows(ledger, "approved"),
     technical: technicalOf(ledger),

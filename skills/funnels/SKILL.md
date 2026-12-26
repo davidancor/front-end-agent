@@ -75,7 +75,8 @@ Ask one line: say yes to save this map, or name what to change.
 - Each `expect` also says it in plain words for the owner: `should`, and `today_is` when the page does not do it. The journey page shows these, never the patterns.
 - A known defect gets an `open` code. The run stays green and lists it.
 - Add one `cases` step for each input field: empty, too low, too high, negative, decimal. Every input field needs one somewhere in its stage. The loader guard in `${FRONT_END_ROOT}/scripts/lib/load.js` enforces it, so read the guard before you set `approved`.
-- Find elements by role and visible name. Use a CSS selector only when no role and name exist. A selector that matches a header link on desktop and a body button on a phone walks two different things. Name the one you mean.
+- Find elements by role and visible name. Use a CSS selector only when no role and name exist, or when an interface contract pins a plain `data-testid` token such as `[data-testid="<token>"]` alongside a human `label`. A selector that matches a header link on desktop and a body button on a phone walks two different things. Name the one you mean.
+- Optional stage trace fields (`story_ids`, `use_case_ids`, `tr_ids`, `interface_contract`, `verification_pack`) and optional experience `trace` objects preserve links back to design contracts without changing public-site walks.
 - Patterns ignore case and are tested against the text the visitor sees. JavaScript has no inline flags, so never write `(?i)`.
 - A stage inside an app starts with a `setup` step that signs in with the account the verify skill names.
 - A step that exists on one size only takes `"only": "phone"` or `"only": "desktop"`. A phone nav often needs one more click, on its menu button.

@@ -99,6 +99,7 @@ It prints one JSON line, `{ok, count, problems}`, and exits 2 when the file is n
 - `kind` is `measured`, `inferred`, or `reference`. A finding needs at least one `measured` line or one screenshot.
 - `what` names the file and the field, so a reader can open it.
 - `fix` is one change. `file` is the source file the fix would touch, found by reading the code. Leave it out when you could not find it.
+- Optional traceability fields `story_ids`, `use_case_ids`, `tr_ids`, `operation_id`, and `ui_hook` link a finding back to an interface contract and verification pack. When `handoff.json` lists `interface_contracts` or `verification_pack`, `check-handoff.js` verifies those IDs exist in the linked files.
 - `rank.md` adds the code, the bucket, the severity, the impact, the effort, and the skill.
 
 ## The report
