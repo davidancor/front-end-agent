@@ -35,12 +35,12 @@ function toMarkdown(html) {
   return turndown.turndown(html);
 }
 
-// An out-of-process iframe forwards Tab focus back to the main document asynchronously,
-// so poll briefly before treating an unchanged or cleared activeElement as settled.
-async function readTabStop(tab, headerPx, fromIframe) {
+// An iframe transition can briefly report an empty same-origin frame body or the previous
+// frame while Chromium transfers focus across frames or processes, so poll briefly before moving on.
+async function readTabStop(tab, headerPx, { hasIframes, fromFrame }) {
   let found = await tab.evaluate(F.describeFocus, headerPx);
-  if (!fromIframe) return found;
-  for (let attempt = 0; attempt < IFRAME_SETTLE_TRIES && (!found || found.relation === "same"); attempt++) {
+  if (!hasIframes) return found;
+  for (let attempt = 0; attempt < IFRAME_SETTLE_TRIES && (!found || (fromFrame && found.relation === "same")); attempt++) {
     await sleep(IFRAME_SETTLE_MS);
     found = await tab.evaluate(F.describeFocus, headerPx);
   }
@@ -59,12 +59,12 @@ async function walkTabs(tab, headerPx) {
   let ended = "limit";
   let same = 0;
   let outside = 0;
-  let inIframe = false;
+  let fromFrame = false;
   for (let i = 0; i < MAX_PRESSES && stops.length < TAB_STOPS; i++) {
     await tab.press("Tab");
-    const found = await readTabStop(tab, headerPx, inIframe);
+    const found = await readTabStop(tab, headerPx, { hasIframes, fromFrame });
     if (!found) {
-      inIframe = false;
+      fromFrame = false;
       if (++outside === 2) {
         ended = "left page";
         break;
@@ -72,8 +72,8 @@ async function walkTabs(tab, headerPx) {
       continue;
     }
     outside = 0;
-    const { relation, ...stop } = found;
-    inIframe = stop.tag === "iframe";
+    const { relation, in_frame: inFrame, ...stop } = found;
+    fromFrame = Boolean(inFrame);
     if (relation === "same") {
       if (++same === MAX_SAME) {
         ended = "stuck";
@@ -87,7 +87,7 @@ async function walkTabs(tab, headerPx) {
       break;
     }
     stops.push(stop);
-    if (inIframe) await sleep(IFRAME_SETTLE_MS);
+    if (stop.tag === "iframe") await sleep(IFRAME_SETTLE_MS);
   }
   return { stops, hidden_under_header: stops.filter((s) => s.hidden_under_header), ended };
 }
