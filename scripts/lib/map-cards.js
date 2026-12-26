@@ -38,7 +38,8 @@ function notWalkedHtml(card) {
 
 function cardHtml(card) {
   const body = card.walked ? costHtml(card) : notWalkedHtml(card);
-  return `<div class='stage'><div class='k' style='margin-top:0'>Step ${card.n}</div><div style='font-weight:600'>${esc(card.label)}</div>${storyHtml(card.story)}${countHtml(card.observations)}${body}${hurtsHtml(card)}</div>`;
+  const trace = card.trace ? `<div class='sub'>Trace: ${esc(card.trace)}</div>` : "";
+  return `<div class='stage'><div class='k' style='margin-top:0'>Step ${card.n}</div><div style='font-weight:600'>${esc(card.label)}</div>${trace}${storyHtml(card.story)}${countHtml(card.observations)}${body}${hurtsHtml(card)}</div>`;
 }
 
 function arrowHtml(after) {

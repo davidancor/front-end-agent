@@ -95,6 +95,7 @@ function main() {
     findings: findings || [],
     app: args.app || Boolean(cohortFile),
     evidence: cohortFile ? readCohortEvidence(cohortFile) : undefined,
+    runDir: args.runDir,
   });
   const windows = windowsModel({ ledger, findings: model.findings, runDir: args.runDir });
   const title = args.title || "The customer journey";

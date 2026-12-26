@@ -7,7 +7,7 @@ Select the stage by the requested goal. Keep the actor, workspace, object, and v
 Report related tasks separately when their identities cannot be matched.
 
 Use the project's disposable local setup and synthetic data. Use local doubles for provider calls and deny external requests.
-Save experiences beside the verification skill's funnels. Mark new walks proposed until approved.
+Save experiences beside the verification skill's funnels. When the verification skill already holds seeded `funnels/`, four-state `experiences/`, and `signed-in-review.md` generated from an interface contract and verification pack, preserve their `trace` fields and bind runtime storage state and fixture controls instead of rewriting the wire handles. Mark new walks proposed until approved.
 Use the same goal and a common name stem with exactly these four state suffixes for each task.
 
 | Suffix | Fixture and proof |

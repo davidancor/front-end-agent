@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { isDeepStrictEqual } = require("node:util");
 const { schemaProblems, readJson } = require("./load");
+const { traceProblems } = require("./interface-contract");
 
 // A count under SMALL_SAMPLE gets the note SMALL_SAMPLE_NOTE. A schema cannot import a number, so no schema holds it.
 const SMALL_SAMPLE = 30;
@@ -326,7 +327,7 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
       problems.push(`decision ${index} must bind one finding code to its exact change`);
       continue;
     }
-    proposals.set(code, { state, change, confidence, href: proof.href, problems: proof.problems,
+    proposals.set(code, { action, reason, state, change, confidence, href: proof.href, problems: proof.problems,
       eligible: confidence > 90 && !proof.problems.length });
   }
   for (const [id, item] of items) {
@@ -434,6 +435,11 @@ function contentProblems(handoff, runDir, options) {
       const proposal = review.proposals.get(code);
       if (review.historical) problems.push(`picked ${code}: Historical evidence cannot authorize changes`);
       else if (!proposal?.eligible) problems.push(`picked ${code}: Pending review${proposal?.problems.length ? ` (${proposal.problems.join("; ")})` : ""}`);
+    }
+    const contractFiles = Array.isArray(handoff.interface_contracts) ? handoff.interface_contracts : [];
+    const packFile = typeof handoff.verification_pack === "string" ? handoff.verification_pack : null;
+    if (contractFiles.length || packFile) {
+      problems.push(...traceProblems({ findings: list, contractFiles, packFile }));
     }
   }
   return { problems, count: list ? list.length : 0 };

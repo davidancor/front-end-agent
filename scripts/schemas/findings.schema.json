@@ -141,6 +141,41 @@
           "type": "string",
           "pattern": "\\S",
           "description": "Set only when the pressure gate replaced a fix."
+        },
+        "story_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "use_case_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "tr_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^TR-[1-9][0-9]*$"
+          }
+        },
+        "operation_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "ui_hook": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
         }
       }
     },

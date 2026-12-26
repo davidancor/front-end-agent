@@ -74,6 +74,19 @@
         "pattern": "^F[1-9][0-9]*$"
       },
       "description": "The codes the user chose to fix. Empty when none was chosen."
+    },
+    "interface_contracts": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/absolute_path"
+      },
+      "description": "Optional interface-contract.json files linked to this review."
+    },
+    "verification_pack": {
+      "$ref": "#/definitions/absolute_path",
+      "description": "Optional prd.verification-pack.v1 JSON file linked to this review."
     }
   },
   "definitions": {

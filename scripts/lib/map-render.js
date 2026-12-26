@@ -36,14 +36,20 @@ function decisionCells(finding, historical) {
 }
 
 function topFindingsHtml(findings, historical) {
+  const hasTrace = findings.some((f) => f.traceLabel);
+  const headers = hasTrace
+    ? ["Code", "Step", "Story / Op", "Body", "Method", "Problem", ...DECISION_HEADERS]
+    : ["Code", "Step", "Body", "Method", "Problem", ...DECISION_HEADERS];
   const rows = findings.slice(0, TOP_FINDINGS).map((f) =>
-    [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]);
+    hasTrace
+      ? [esc(f.code), esc(f.stageLabel), esc(f.traceLabel || ""), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]
+      : [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), ...decisionCells(f, historical)]);
   const eligible = findings.filter((f) => f.decision?.eligible);
   const choices = eligible.length
     ? `<fieldset><legend>Eligible codes</legend>${eligible.map((f) =>
       `<label><input type="checkbox" value="${esc(f.code)}" aria-label="Select ${esc(f.code)}"> ${esc(f.code)}</label>`).join(" ")}<p>Record selected codes in the handoff. Implementation requires explicit approval.</p></fieldset>`
     : "<p>No eligible codes.</p>";
-  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", ...DECISION_HEADERS], rows)}\n${choices}`;
+  return `<h2>The top ${Math.min(TOP_FINDINGS, findings.length)} problems</h2>\n${table(headers, rows)}\n${choices}`;
 }
 
 function customerHtml(customer) {
@@ -82,8 +88,15 @@ function savedHtml(rows) {
 }
 
 function allFindingsHtml(findings, historical) {
-  const rows = findings.map((f) => [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
-  return `<h2>Every problem found</h2>\n${table(["Code", "Step", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"], rows)}`;
+  const hasTrace = findings.some((f) => f.traceLabel);
+  const headers = hasTrace
+    ? ["Code", "Step", "Story / Op", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"]
+    : ["Code", "Step", "Body", "Method", "Problem", "Evidence", ...DECISION_HEADERS, "Who it touches", "Effort", "Skill"];
+  const rows = findings.map((f) =>
+    hasTrace
+      ? [esc(f.code), esc(f.stageLabel), esc(f.traceLabel || ""), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]
+      : [esc(f.code), esc(f.stageLabel), esc(f.body), esc(f.method), esc(f.problem), list((f.evidence || []).map((e) => `${e.kind}: ${e.what}`)), ...decisionCells(f, historical), esc(f.impact ?? ""), esc(f.effort ?? ""), esc(f.skill ?? "")]);
+  return `<h2>Every problem found</h2>\n${table(headers, rows)}`;
 }
 
 function technicalHtml({ run, technical }) {
@@ -98,12 +111,64 @@ function technicalHtml({ run, technical }) {
   return `<details><summary>Technical record</summary>${head}${walks.join("")}</details>`;
 }
 
+function squintHtml(squint) {
+  if (!squint || !squint.length) return "";
+  const cards = squint.map((s) => {
+    const l = s.loudest;
+    const isAction = l && /^(a|button)$/i.test(l.tag || "");
+    const verdict = !l
+      ? "<span class='bad'>No dominant element measured</span>"
+      : isAction
+        ? `<span class='good'>Pass: ${esc(l.text || l.target)} (${esc(l.tag)}, contrast ${esc(l.contrast)})</span>`
+        : `<span class='bad'>Fail: ${esc(l.text || l.target)} (${esc(l.tag)}, contrast ${esc(l.contrast)}) won over the primary CTA</span>`;
+    return `<div class='shot wide'><a href='${esc(s.shot)}' target='_blank'><img src='${esc(s.shot)}' alt='8px blur ${esc(s.size)} ${esc(s.theme)}'></a><p><b>${esc(s.size)} · ${esc(s.theme)} (${esc(s.blur_px)}px blur)</b></p><p class='sub'>${verdict}</p></div>`;
+  }).join("");
+  return `<h2>Squint test (8px landing blur)</h2>\n<p class='sub'>An 8 CSS pixel blur smears body copy and leaves the single loudest visual focus. The primary CTA should win.</p>\n<div class='film'>${cards}</div>`;
+}
+
+function cognitiveHtml(cognitive, withFindings) {
+  if (!withFindings || !cognitive) return "";
+  const { bodies, laws } = cognitive;
+  const bodyLine = `<p class='sub'>Findings by human body: <b>${bodies.brain} brain (cognitive load)</b> · <b>${bodies.hands} hands (motor effort)</b> · <b>${bodies.eyes} eyes (visual load)</b>.</p>`;
+  const rows = laws.map((law) => [
+    esc(law.name),
+    esc(law.focus),
+    law.codes.length ? `<span class='bad'>Flagged: ${esc(law.codes.join(", "))}</span>` : "<span class='good'>No defect flagged</span>",
+  ]);
+  return `<h2>Cognitive load and Laws of UX scorecard</h2>\n${bodyLine}\n${table(["Law", "What it tests", "Status in this run"], rows)}`;
+}
+
+function effortSummaryHtml(items, withFindings) {
+  if (!withFindings || !items || !items.length) return "";
+  const rows = items.map((i) => [
+    esc(i.code),
+    `<b>${esc(i.action)}</b>`,
+    esc(i.change),
+    esc(i.reason),
+    `${esc(i.confidence)}%`,
+    i.eligible ? "<span class='good'>Eligible (&gt;90%)</span>" : "Pending",
+  ]);
+  return `<h2>Customer effort audit (keep, cut, consolidate, show conditionally, relocate, emphasize, add)</h2>\n<p class='sub'>From <code>customer-effort.md</code>: every element is tested for unnecessary effort, finite human attention, and whether an icon or diagram saves more work than text.</p>\n${table(["Code", "Action", "Exact change", "Attention &amp; effort rationale", "Confidence", "Gate"], rows)}`;
+}
+
+function methodsHtml(methods) {
+  if (!methods || !methods.length) return "";
+  const blocks = methods.map((m) =>
+    `<details open><summary><b>${esc(m.name)}</b> <span class='sub'>(${esc(m.file)})</span></summary><pre style='white-space:pre-wrap;overflow-x:auto'>${esc(m.text)}</pre></details>`
+  ).join("\n");
+  return `<h2>UX methods and interaction states</h2>\n<p class='sub'>Formal review sheets written under <code>methods/</code>: interaction states, state machine, error handling, plain words, micro-interactions, and layout checklist.</p>\n${blocks}`;
+}
+
 function renderPage({ model, windows, title, customer, headline, withFindings }) {
   const parts = [
     `<h1>${esc(title)}</h1>`,
     contextHtml(model),
     headlineHtml(headline),
     withFindings ? topFindingsHtml(model.findings, model.historical) : "",
+    squintHtml(model.squint),
+    cognitiveHtml(model.cognitive, withFindings),
+    effortSummaryHtml(model.effortSummary, withFindings),
+    methodsHtml(model.methods),
     customerHtml(customer),
     ...model.journeys.map(journeyHtml),
     windowsHtml(windows),

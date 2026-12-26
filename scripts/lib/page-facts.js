@@ -545,12 +545,22 @@ function describeFocus(headerPx) {
   let frameTop = 0;
   for (;;) {
     const inShadow = el.shadowRoot && el.shadowRoot.activeElement;
-    const inFrame = el.tagName === "IFRAME" && el.contentDocument && el.contentDocument.activeElement;
-    if (inShadow) el = inShadow;
-    else if (inFrame && inFrame !== el.contentDocument.body) {
-      frameTop += el.getBoundingClientRect().top;
-      el = inFrame;
-    } else break;
+    if (inShadow) {
+      el = inShadow;
+      continue;
+    }
+    if (el.tagName === "IFRAME") {
+      let doc = null;
+      try { doc = el.contentDocument; } catch {}
+      if (doc) {
+        const inFrame = doc.activeElement;
+        if (!inFrame || inFrame === doc.body || inFrame === doc.documentElement) return null;
+        frameTop += el.getBoundingClientRect().top;
+        el = inFrame;
+        continue;
+      }
+    }
+    break;
   }
   const state = (window.__feTab ||= { seen: new WeakSet(), first: null, last: null });
   const relation = el === state.last ? "same" : el === state.first ? "first" : state.seen.has(el) ? "seen" : "new";
@@ -578,6 +588,7 @@ function describeFocus(headerPx) {
     ring: (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none",
     hidden_under_header: headerPx > 0 && !inBar && top < headerPx && top + r.height > 0,
     relation,
+    in_frame: el.tagName === "IFRAME" || el.ownerDocument !== document,
   };
 }
 

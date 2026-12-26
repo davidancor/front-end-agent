@@ -11,7 +11,7 @@ const BLUR_CSS_PX = 8;
 // Everything that paints on the first screen, with its box in CSS pixels. Called on the walk's own page,
 // right after the landing screenshot, so the boxes match that picture. Read-only.
 function paintCandidates(viewport) {
-  const clip = (value, n) => (value || "").trim().replace(/\s+/g, " ").slice(0, n);
+  const clip = (value, n) => String(value ?? "").trim().replace(/\s+/g, " ").slice(0, n);
   const drawn = (el) => {
     try {
       return !!el.checkVisibility({ visibilityProperty: true });

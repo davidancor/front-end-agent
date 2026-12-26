@@ -138,7 +138,7 @@ function verifyReads(run) {
 function verifyTabWidgets(run) {
   for (const e of entriesOf(run)) {
     const expected = ["First link", "Second link", "s1", "s2", "s3", "i1", "i2", "opaque", "Third link", "Fourth link"];
-    assert.deepStrictEqual(stopsOf(e), expected, `${e.size}-${e.theme} shadow DOM and iframe controls are stops, an opaque iframe is one stop`);
+    assert.deepStrictEqual(stopsOf(e), expected, `${e.size}-${e.theme} shadow DOM and iframe controls are stops, an opaque iframe is one stop (got ${JSON.stringify(stopsOf(e))}, ended=${e.page.tab_order.ended})`);
     assert.strictEqual(e.page.tab_order.ended, "wrapped");
   }
 }
