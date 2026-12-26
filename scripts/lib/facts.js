@@ -12,8 +12,12 @@ const TAB_STOPS = 40;
 const MAX_PRESSES = 120;
 const MAX_SAME = 25;
 const IDLE_MS = 3000;
+const IFRAME_SETTLE_MS = 30;
+const IFRAME_SETTLE_TRIES = 6;
 // The whole-page fill share stops after this many screens.
 const TOKEN_SCREENS = 30;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let axeSource = null;
 let turndown = null;
@@ -31,18 +35,36 @@ function toMarkdown(html) {
   return turndown.turndown(html);
 }
 
+// An out-of-process iframe forwards Tab focus back to the main document asynchronously,
+// so poll briefly before treating an unchanged or cleared activeElement as settled.
+async function readTabStop(tab, headerPx, fromIframe) {
+  let found = await tab.evaluate(F.describeFocus, headerPx);
+  if (!fromIframe) return found;
+  for (let attempt = 0; attempt < IFRAME_SETTLE_TRIES && (!found || found.relation === "same"); attempt++) {
+    await sleep(IFRAME_SETTLE_MS);
+    found = await tab.evaluate(F.describeFocus, headerPx);
+  }
+  return found;
+}
+
 // The walk ends when focus comes back to the first stop (wrapped), returns to an earlier one (trapped),
 // leaves the page, sits on one element (stuck), or fills the list (limit). Repeats alone never end it,
 // because an iframe or a widget keeps one element active across several presses.
 async function walkTabs(tab, headerPx) {
+  const hasIframes = await tab.evaluate(() => document.querySelectorAll("iframe").length > 0);
+  if (hasIframes) {
+    await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
   const stops = [];
   let ended = "limit";
   let same = 0;
   let outside = 0;
+  let inIframe = false;
   for (let i = 0; i < MAX_PRESSES && stops.length < TAB_STOPS; i++) {
     await tab.press("Tab");
-    const found = await tab.evaluate(F.describeFocus, headerPx);
+    const found = await readTabStop(tab, headerPx, inIframe);
     if (!found) {
+      inIframe = false;
       if (++outside === 2) {
         ended = "left page";
         break;
@@ -51,6 +73,7 @@ async function walkTabs(tab, headerPx) {
     }
     outside = 0;
     const { relation, ...stop } = found;
+    inIframe = stop.tag === "iframe";
     if (relation === "same") {
       if (++same === MAX_SAME) {
         ended = "stuck";
@@ -64,6 +87,7 @@ async function walkTabs(tab, headerPx) {
       break;
     }
     stops.push(stop);
+    if (inIframe) await sleep(IFRAME_SETTLE_MS);
   }
   return { stops, hidden_under_header: stops.filter((s) => s.hidden_under_header), ended };
 }
