@@ -327,7 +327,7 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
       problems.push(`decision ${index} must bind one finding code to its exact change`);
       continue;
     }
-    proposals.set(code, { state, change, confidence, href: proof.href, problems: proof.problems,
+    proposals.set(code, { action, reason, state, change, confidence, href: proof.href, problems: proof.problems,
       eligible: confidence > 90 && !proof.problems.length });
   }
   for (const [id, item] of items) {

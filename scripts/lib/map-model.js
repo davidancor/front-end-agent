@@ -229,6 +229,18 @@ function technicalOf(ledger) {
   }));
 }
 
+function effortSummaryOf(decisions) {
+  if (!decisions || !decisions.proposals || !decisions.proposals.size) return [];
+  return [...decisions.proposals.entries()].map(([code, p]) => ({
+    code,
+    action: p.action || "",
+    change: p.change || "",
+    reason: p.reason || "",
+    confidence: p.confidence,
+    eligible: Boolean(p.eligible),
+  }));
+}
+
 function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions, runDir }) {
   const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
   const ctx = { ledger, stageData, findings, cohort: { app, evidence } };
@@ -239,6 +251,7 @@ function buildModel({ ledger, stageData, funnels, findings, app, evidence, decis
     sources: W.sourceNames(sources),
     squint: squintOf(ledger),
     cognitive: cognitiveOf(findings),
+    effortSummary: effortSummaryOf(decisions),
     methods: methodsOf(runDir),
     journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
     historical: !decisions,

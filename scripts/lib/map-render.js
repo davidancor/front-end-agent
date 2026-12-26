@@ -138,6 +138,19 @@ function cognitiveHtml(cognitive, withFindings) {
   return `<h2>Cognitive load and Laws of UX scorecard</h2>\n${bodyLine}\n${table(["Law", "What it tests", "Status in this run"], rows)}`;
 }
 
+function effortSummaryHtml(items, withFindings) {
+  if (!withFindings || !items || !items.length) return "";
+  const rows = items.map((i) => [
+    esc(i.code),
+    `<b>${esc(i.action)}</b>`,
+    esc(i.change),
+    esc(i.reason),
+    `${esc(i.confidence)}%`,
+    i.eligible ? "<span class='good'>Eligible (&gt;90%)</span>" : "Pending",
+  ]);
+  return `<h2>Customer effort audit (keep, cut, consolidate, show conditionally, relocate, emphasize, add)</h2>\n<p class='sub'>From <code>customer-effort.md</code>: every element is tested for unnecessary effort, finite human attention, and whether an icon or diagram saves more work than text.</p>\n${table(["Code", "Action", "Exact change", "Attention &amp; effort rationale", "Confidence", "Gate"], rows)}`;
+}
+
 function methodsHtml(methods) {
   if (!methods || !methods.length) return "";
   const blocks = methods.map((m) =>
@@ -154,6 +167,7 @@ function renderPage({ model, windows, title, customer, headline, withFindings })
     withFindings ? topFindingsHtml(model.findings, model.historical) : "",
     squintHtml(model.squint),
     cognitiveHtml(model.cognitive, withFindings),
+    effortSummaryHtml(model.effortSummary, withFindings),
     methodsHtml(model.methods),
     customerHtml(customer),
     ...model.journeys.map(journeyHtml),
