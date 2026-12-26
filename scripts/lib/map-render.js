@@ -111,12 +111,50 @@ function technicalHtml({ run, technical }) {
   return `<details><summary>Technical record</summary>${head}${walks.join("")}</details>`;
 }
 
+function squintHtml(squint) {
+  if (!squint || !squint.length) return "";
+  const cards = squint.map((s) => {
+    const l = s.loudest;
+    const isAction = l && /^(a|button)$/i.test(l.tag || "");
+    const verdict = !l
+      ? "<span class='bad'>No dominant element measured</span>"
+      : isAction
+        ? `<span class='good'>Pass: ${esc(l.text || l.target)} (${esc(l.tag)}, contrast ${esc(l.contrast)})</span>`
+        : `<span class='bad'>Fail: ${esc(l.text || l.target)} (${esc(l.tag)}, contrast ${esc(l.contrast)}) won over the primary CTA</span>`;
+    return `<div class='shot wide'><a href='${esc(s.shot)}' target='_blank'><img src='${esc(s.shot)}' alt='8px blur ${esc(s.size)} ${esc(s.theme)}'></a><p><b>${esc(s.size)} · ${esc(s.theme)} (${esc(s.blur_px)}px blur)</b></p><p class='sub'>${verdict}</p></div>`;
+  }).join("");
+  return `<h2>Squint test (8px landing blur)</h2>\n<p class='sub'>An 8 CSS pixel blur smears body copy and leaves the single loudest visual focus. The primary CTA should win.</p>\n<div class='film'>${cards}</div>`;
+}
+
+function cognitiveHtml(cognitive, withFindings) {
+  if (!withFindings || !cognitive) return "";
+  const { bodies, laws } = cognitive;
+  const bodyLine = `<p class='sub'>Findings by human body: <b>${bodies.brain} brain (cognitive load)</b> · <b>${bodies.hands} hands (motor effort)</b> · <b>${bodies.eyes} eyes (visual load)</b>.</p>`;
+  const rows = laws.map((law) => [
+    esc(law.name),
+    esc(law.focus),
+    law.codes.length ? `<span class='bad'>Flagged: ${esc(law.codes.join(", "))}</span>` : "<span class='good'>No defect flagged</span>",
+  ]);
+  return `<h2>Cognitive load and Laws of UX scorecard</h2>\n${bodyLine}\n${table(["Law", "What it tests", "Status in this run"], rows)}`;
+}
+
+function methodsHtml(methods) {
+  if (!methods || !methods.length) return "";
+  const blocks = methods.map((m) =>
+    `<details open><summary><b>${esc(m.name)}</b> <span class='sub'>(${esc(m.file)})</span></summary><pre style='white-space:pre-wrap;overflow-x:auto'>${esc(m.text)}</pre></details>`
+  ).join("\n");
+  return `<h2>UX methods and interaction states</h2>\n<p class='sub'>Formal review sheets written under <code>methods/</code>: interaction states, state machine, error handling, plain words, micro-interactions, and layout checklist.</p>\n${blocks}`;
+}
+
 function renderPage({ model, windows, title, customer, headline, withFindings }) {
   const parts = [
     `<h1>${esc(title)}</h1>`,
     contextHtml(model),
     headlineHtml(headline),
     withFindings ? topFindingsHtml(model.findings, model.historical) : "",
+    squintHtml(model.squint),
+    cognitiveHtml(model.cognitive, withFindings),
+    methodsHtml(model.methods),
     customerHtml(customer),
     ...model.journeys.map(journeyHtml),
     windowsHtml(windows),

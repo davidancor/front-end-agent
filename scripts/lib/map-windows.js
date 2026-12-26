@@ -60,8 +60,11 @@ function windowsModel({ ledger, findings, runDir }) {
         visit: window.visit_id ? window.n : null,
         lines: said.get(window).slice(0, TEXT_LINES),
         cost: window.cost,
-        note: notes.find((n) => (n.site || "ours") === site && n.visitor === visitor &&
-          (window.visit_id ? n.visit_id === window.visit_id && n.name === name && n.size === size && n.theme === theme : n.n === window.n)),
+        note: notes.find((n) => (n.site || "ours") === site &&
+          (!n.visitor || n.visitor === visitor) &&
+          (window.visit_id && n.visit_id
+            ? n.visit_id === window.visit_id && (!n.name || n.name === name) && (!n.size || n.size === size) && (!n.theme || n.theme === theme)
+            : n.n === window.n)),
       });
       if (site === "ours") row.findings.push(...findings.filter(({ decision }) => {
         const state = decision?.state;

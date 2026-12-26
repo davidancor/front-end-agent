@@ -1,7 +1,72 @@
 // Joins the run folder, the funnel files, and the findings into the journeys the page shows.
 // Effort is summed over the dark-theme walks. Every plain word comes from journey-words.js.
+const fs = require("fs");
+const path = require("path");
 const W = require("./journey-words");
 const { appCohort, cohortProblem } = require("./contracts");
+
+const LAWS_OF_UX = [
+  { key: "jakob", name: "Jakob's Law", focus: "Familiar placements and conventions" },
+  { key: "fitts", name: "Fitts's Law", focus: "44px touch targets and target distance" },
+  { key: "miller", name: "Miller's Law", focus: "Chunking numbers and scannable groups" },
+  { key: "hick", name: "Hick's Law", focus: "Choice count and progressive disclosure" },
+  { key: "postel", name: "Postel's Law", focus: "Accept flexible input formats cleanly" },
+  { key: "peak-end", name: "Peak-End Rule", focus: "Most frustrating step and rewarding finish" },
+  { key: "aesthetic-usability", name: "Aesthetic-Usability Effect", focus: "Measured walk cost over visual polish" },
+  { key: "von-restorff", name: "Von Restorff Effect", focus: "Single dominant primary CTA under 8px blur" },
+  { key: "tesler", name: "Tesler's Law", focus: "Pre-fill and carry complexity in the system" },
+  { key: "doherty", name: "Doherty Threshold", focus: "Press feedback <100ms, busy at 400ms, progress >10s" },
+];
+
+function squintOf(ledger) {
+  const seen = new Set();
+  const items = [];
+  for (const e of ledger.experiences || []) {
+    const b = e.page && e.page.blur;
+    if (!b || !b.shot) continue;
+    const k = `${e.name}:${e.size}:${e.theme}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    items.push({
+      walk: e.name,
+      size: e.size,
+      theme: e.theme,
+      shot: b.shot,
+      blur_px: b.blur_px || 8,
+      loudest: b.loudest || null,
+    });
+  }
+  return items;
+}
+
+function cognitiveOf(findings) {
+  const bodies = { hands: 0, eyes: 0, brain: 0 };
+  for (const f of findings) {
+    if (f.body in bodies) bodies[f.body] += 1;
+  }
+  const laws = LAWS_OF_UX.map((law) => {
+    const hits = findings
+      .filter((f) => {
+        const hay = `${f.method || ""} ${f.lens || ""} ${f.problem || ""}`.toLowerCase();
+        if (law.key === "von-restorff") return hay.includes("blur") || hay.includes("von-restorff") || hay.includes("dominant");
+        if (law.key === "doherty") return hay.includes("doherty") || hay.includes("spinner") || hay.includes("progress") || hay.includes("100ms") || hay.includes("400ms");
+        return hay.includes(law.key);
+      })
+      .map((f) => f.code);
+    return { ...law, codes: hits };
+  });
+  return { bodies, laws };
+}
+
+function methodsOf(runDir) {
+  if (!runDir) return [];
+  const dir = path.join(runDir, "methods");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => ({ name: f.replace(/\.md$/, ""), file: `methods/${f}`, text: fs.readFileSync(path.join(dir, f), "utf8").trim() }));
+}
 
 const MIN_BAR_PERCENT = 2;
 const SIZES = ["phone", "desktop"];
@@ -164,7 +229,7 @@ function technicalOf(ledger) {
   }));
 }
 
-function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions }) {
+function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions, runDir }) {
   const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
   const ctx = { ledger, stageData, findings, cohort: { app, evidence } };
   const sources = Object.values((stageData && stageData.funnels) || {}).flatMap((f) => (f.stages || []).flatMap((s) => (s.observations || []).map((o) => o.source))).filter(Boolean);
@@ -172,6 +237,9 @@ function buildModel({ ledger, stageData, funnels, findings, app, evidence, decis
   return {
     run: { id: ledger.run_id, date: ledger.started.slice(0, 10), base: ledger.base, driver: ledger.driver, sizes: SIZES.filter((s) => ledger.experiences.some((e) => e.size === s)) },
     sources: W.sourceNames(sources),
+    squint: squintOf(ledger),
+    cognitive: cognitiveOf(findings),
+    methods: methodsOf(runDir),
     journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
     historical: !decisions,
     findings: findings.map((f) => ({ ...f, traceLabel: traceText(f), decision: decisions?.proposals.get(f.code), stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
