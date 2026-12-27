@@ -238,6 +238,7 @@ function entryOf({ exp, size, theme }, state) {
     flags: exp.flags || [],
     ...(exp.coverage_type && { coverage_type: exp.coverage_type }),
     ...(exp.trace && { trace: exp.trace }),
+    ...(exp.read && { read: exp.read }),
     size: size.name,
     theme,
     viewport: { width: size.viewport.width, height: size.viewport.height },
