@@ -70,8 +70,64 @@ function loadExperience(file) {
   return all.length ? { problems: all.map((p) => `${file}: ${p}`) } : { experience: data, file };
 }
 
+function experiencesDirOf(funnelFileOrDir) {
+  const target = path.resolve(funnelFileOrDir);
+  if (fs.existsSync(target) && fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory()) {
+    return path.resolve(target, "..", "experiences");
+  }
+  return path.resolve(path.dirname(target), "..", "experiences");
+}
+
+function isRegularFileInside(dir, filePath) {
+  const dirStat = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!dirStat || dirStat.isSymbolicLink() || !dirStat.isDirectory()) return false;
+  const st = fs.lstatSync(filePath, { throwIfNoEntry: false });
+  if (!st || st.isSymbolicLink() || !st.isFile()) return false;
+  try {
+    const realDir = fs.realpathSync(dir);
+    const realFile = fs.realpathSync(filePath);
+    const rel = path.relative(realDir, realFile);
+    return Boolean(rel) && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
+
+function loadExperiencesCatalog(funnelFileOrDir) {
+  const dir = experiencesDirOf(funnelFileOrDir);
+  const byStem = new Map();
+  const byName = new Map();
+  const invalidStems = new Map();
+  const dirStat = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!dirStat || dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+    return { dir, byStem, byName, invalidStems };
+  }
+  for (const entry of fs.readdirSync(dir).sort()) {
+    if (!entry.endsWith(".json")) continue;
+    const stem = entry.slice(0, -5);
+    const full = path.join(dir, entry);
+    if (!isRegularFileInside(dir, full)) {
+      invalidStems.set(stem, [`${full}: must be a regular non-symlink file inside ${dir}`]);
+      continue;
+    }
+    const loaded = loadExperience(full);
+    if (loaded.experience) {
+      const rec = { stem, file: full, experience: loaded.experience };
+      byStem.set(stem, rec);
+      byName.set(loaded.experience.name, rec);
+    } else {
+      invalidStems.set(stem, loaded.problems || [`${full}: invalid experience`]);
+    }
+  }
+  return { dir, byStem, byName, invalidStems };
+}
+
+function validExperienceStems(funnelFileOrDir) {
+  return new Set(loadExperiencesCatalog(funnelFileOrDir).byStem.keys());
+}
+
 function experienceFiles(funnelFile, funnel, stage) {
-  const dir = path.join(path.dirname(funnelFile), "..", "experiences");
+  const dir = experiencesDirOf(funnelFile);
   const files = [];
   funnel.stages.forEach((s, i) => {
     if (stage && s.id !== stage) return;
@@ -90,9 +146,10 @@ function loadFunnel(file, funnel, stage) {
   if (stage && !ids.includes(stage)) return { problems: [`${file}: --stage "${stage}" is not a stage of this funnel. Valid ids: ${ids.join(", ")}`] };
   const wanted = experienceFiles(file, funnel, stage);
   if (!wanted.length) return { problems: [`${file}: ${stage ? `stage "${stage}"` : "no stage of this funnel"} lists no experiences, so there is nothing to walk`] };
-  const missing = wanted.filter((f) => !fs.existsSync(f.file));
+  const expDir = experiencesDirOf(file);
+  const missing = wanted.filter((f) => !isRegularFileInside(expDir, f.file));
   if (missing.length) return { problems: missing.map((f) => `${f.where} names ${f.file}, which does not exist`) };
-  return { files: [...new Set(wanted.map((f) => f.file))], stages: stagesOf(wanted) };
+  return { files: [...new Set(wanted.map((f) => f.file))], stages: stagesOf(wanted), surface: funnel.surface || null };
 }
 
 function stagesOf(wanted) {
@@ -149,30 +206,32 @@ function loadFiles(files, stages) {
   return { experiences: guarded.filter((l) => l.experience), problems: guarded.flatMap((l) => l.problems || []) };
 }
 
-// Returns { experiences: [{ experience, file }], problems: [string] }.
+// Returns { experiences: [{ experience, file }], problems: [string], surface: string | null }.
 function loadInput(input, { stage = null } = {}) {
   const target = path.resolve(input);
-  if (!fs.existsSync(target)) return { experiences: [], problems: [`${input} does not exist`] };
-  const notFunnel = { experiences: [], problems: [`--stage needs a funnel file, and ${input} is not one`] };
+  if (!fs.existsSync(target)) return { experiences: [], problems: [`${input} does not exist`], surface: null };
+  const notFunnel = { experiences: [], problems: [`--stage needs a funnel file, and ${input} is not one`], surface: null };
   let files = [target];
   let stages = null;
+  let surface = null;
   if (fs.statSync(target).isDirectory()) {
     if (stage) return notFunnel;
     files = fs.readdirSync(target).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(target, f));
-    if (!files.length) return { experiences: [], problems: [`${input} holds no .json files`] };
+    if (!files.length) return { experiences: [], problems: [`${input} holds no .json files`], surface: null };
   } else {
     const { data, problems } = readJson(target);
-    if (problems) return { experiences: [], problems };
+    if (problems) return { experiences: [], problems, surface: null };
     if (Array.isArray(data.stages)) {
       const funnel = loadFunnel(target, data, stage);
-      if (funnel.problems) return { experiences: [], problems: funnel.problems };
+      if (funnel.problems) return { experiences: [], problems: funnel.problems, surface: null };
       files = funnel.files;
       stages = funnel.stages;
+      surface = funnel.surface || null;
     } else if (stage) {
       return notFunnel;
     }
   }
-  return loadFiles(files, stages);
+  return { ...loadFiles(files, stages), surface };
 }
 
-module.exports = { loadInput, schemaProblems, readJson };
+module.exports = { loadInput, loadExperience, schemaProblems, readJson, experiencesDirOf, isRegularFileInside, validExperienceStems, loadExperiencesCatalog };

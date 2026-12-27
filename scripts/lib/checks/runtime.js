@@ -1,7 +1,7 @@
 // Checks that run code: the fixture test, the plugin's own driver, and the map page on a fixture run.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFileSync, spawn } = require("child_process");
 const H = require("../../tests/harness");
 
 const SCRIPTS = path.join(__dirname, "..", "..");
@@ -13,6 +13,40 @@ async function fixture() {
   if (run.code === 0) return;
   const bad = run.stdout.split("\n").find((l) => !l.startsWith("PASS") && l.trim()) || run.stderr.trim().split("\n")[0] || `exit ${run.code}`;
   throw new Error(`tests/run-fixture.js exited ${run.code}: ${bad}`);
+}
+
+function runNodeTest(files) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ["--test", "--test-concurrency=1", ...files], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => child.kill("SIGKILL"), 600000);
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
+  });
+}
+
+async function unitGates() {
+  const testsDir = path.join(SCRIPTS, "tests");
+  const testFiles = fs.readdirSync(testsDir)
+    .filter((f) => f.endsWith(".test.js") || f === "authenticated-checks.js")
+    .sort()
+    .map((f) => path.join(testsDir, f));
+  const nodeTest = await runNodeTest(testFiles);
+  if (nodeTest.code !== 0) {
+    const lines = `${nodeTest.stdout}\n${nodeTest.stderr}`.split("\n").map((l) => l.trim()).filter(Boolean);
+    const bad = lines.find((l) => /^(?:not ok|✖|FAIL)|AssertionError|Error:/i.test(l)) || lines[0] || `exit ${nodeTest.code}`;
+    throw new Error(`node --test exited ${nodeTest.code}: ${bad}`);
+  }
+  const cohort = await H.runScript("tests/cohort-checks.js", []);
+  if (cohort.code !== 0) {
+    const bad = `${cohort.stderr}\n${cohort.stdout}`.split("\n").map((l) => l.trim()).find(Boolean) || `exit ${cohort.code}`;
+    throw new Error(`tests/cohort-checks.js exited ${cohort.code}: ${bad}`);
+  }
 }
 
 function ownDriver() {
@@ -58,4 +92,4 @@ async function boardRow(P, ctx) {
   if (!cards.some((card) => card.includes("64 <small>visits</small>") && card.includes("5 taps"))) throw new Error("no step card holds both a visitor count (64 visits) and an effort number (5 taps)");
 }
 
-module.exports = { fixture, ownDriver, noData, boardRow };
+module.exports = { fixture, unitGates, ownDriver, noData, boardRow };

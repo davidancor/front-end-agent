@@ -14,14 +14,14 @@ function readArgs() {
       allowPositionals: true,
       options: { app: { type: "boolean" }, "cohort-evidence": { type: "string" } },
     });
-  } catch {
-    return { positionals: [] };
+  } catch (err) {
+    return { positionals: [], values: {}, error: err && err.message ? err.message : String(err) };
   }
 }
 
-const { positionals, values } = readArgs();
-const outcome = positionals.length === 1
+const { positionals, values, error } = readArgs();
+const outcome = !error && positionals.length === 1
   ? checkHandoff(path.resolve(positionals[0]), { app: values.app, cohortFile: values["cohort-evidence"] })
-  : { ok: false, count: 0, problems: [USAGE] };
+  : { ok: false, count: 0, problems: error ? [USAGE, error] : [USAGE] };
 console.log(JSON.stringify(outcome));
 process.exitCode = outcome.ok ? 0 : 2;

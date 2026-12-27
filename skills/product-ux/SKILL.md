@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js 22.12+, Chromium, and a project verification skill with disposable local fixtures."
 metadata:
   author: "David Ancor"
-  version: "0.14.0"
+  version: "0.15.0"
 ---
 
 # product-ux

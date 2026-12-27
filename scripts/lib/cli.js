@@ -1,9 +1,9 @@
 // Reads the experience.js command line. Throws a plain Error with the usage problem.
 const { AUTH_FLAGS, AUTH_ARGS, loadAuth } = require("./driver/auth");
 
-const USAGE = `usage: node experience.js <funnel.json | experience.json | folder> --base <url> --out <dir> [--repo <dir>] [--stage <id>] [--driver playwright|puppeteer] [--sizes phone,desktop] [--phone 375] [--desktop 1280] [--themes dark,light] [--block-analytics auto|on|off] [--sweep] ${AUTH_ARGS}`;
+const USAGE = `usage: node experience.js <funnel.json | experience.json | folder> --base <url> --out <dir> [--repo <dir>] [--stage <id>] [--driver playwright|puppeteer] [--sizes phone,desktop] [--phone 375] [--desktop 1280] [--themes dark,light] [--block-analytics auto|on|off] [--sweep] ${AUTH_ARGS} [--app] [--strict]`;
 const VALUE_FLAGS = ["base", "out", "repo", "stage", "driver", "sizes", "phone", "desktop", "themes", "block-analytics", ...AUTH_FLAGS];
-const SWITCH_FLAGS = ["sweep"];
+const SWITCH_FLAGS = ["sweep", "app", "strict"];
 
 function listOf(value, allowed, flag) {
   const items = value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -66,6 +66,7 @@ function parseArgs(argv) {
     sizes: listOf(flags.sizes || "phone,desktop", ["phone", "desktop"], "sizes").map(sizeOf),
     themes,
     sweep: flags.sweep ? { size: sizeOf("phone"), theme: themes[0] } : null,
+    strict: Boolean(flags.strict || flags.app),
   };
 }
 

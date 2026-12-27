@@ -8,7 +8,16 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const SCRIPT = path.join(__dirname, "..", "route-map.js");
+const { experiencesDirOf, isRegularFileInside, loadExperiencesCatalog, loadInput, validExperienceStems } = require("../lib/load");
 const page = (body, head = "") => `import Link from "next/link";\n${head}\nexport default function Page() { return <main>${body}</main>; }\n`;
+const validExperience = (name, route = "/orders") => JSON.stringify({
+  schema_version: 1,
+  name,
+  status: "proposed",
+  goal: `Walk ${name}`,
+  path: route,
+  steps: [{ id: "s1", do: "shot" }],
+});
 
 const APP = {
   "tsconfig.json": '{ "compilerOptions": { "jsx": "preserve", "paths": { "@/*": ["./*"] } } }',
@@ -61,10 +70,11 @@ function write(root, files) {
   }
 }
 
-function run(files, args = () => []) {
+function run(files, args = () => [], setup = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "route-map-"));
   try {
     write(root, files);
+    setup(root);
     const out = path.join(root, "out");
     const r = spawnSync(process.execPath, [SCRIPT, root, "--out", out, ...args(root)], { encoding: "utf8" });
     const file = path.join(out, "route-map.json");
@@ -126,13 +136,143 @@ test("bug 6: saved funnels say which pages and stages have no walk", () => {
     { id: "order", paths: ["/orders"], experiences: ["orders-populated"] },
     { id: "review", paths: ["/review/kit/7", "/gone"], experiences: [] },
   ] };
-  const { map, code } = run({ ...APP, "saved/buy.json": JSON.stringify(funnel), "saved/customer.json": "{}" }, (root) => ["--funnels", path.join(root, "saved")]);
+  const { map, code } = run(
+    {
+      ...APP,
+      "saved/buy.json": JSON.stringify(funnel),
+      "saved/customer.json": "{}",
+      "experiences/orders-populated.json": validExperience("orders-populated"),
+    },
+    (root) => ["--funnels", path.join(root, "saved")]
+  );
   assert.equal(code, 0);
   assert.deepEqual(map.pages.find((p) => p.route === "/review/[kind]/[id]").stages, ["buy/review"]);
   assert.deepEqual(map.checks.stage_without_walk, ["buy/review"]);
   assert.deepEqual(map.checks.stage_path_missing, [{ stage: "buy/review", path: "/gone" }]);
   assert.ok(map.checks.page_without_stage.includes("/kits"));
   assert.ok(!map.checks.page_without_stage.includes("/deals"));
+});
+
+test("PF-1A: missing experiences directory flags listed stages in stage_without_walk", () => {
+  const funnel = { schema_version: 1, name: "buy", surface: "app", goal: "Buy", stages: [
+    { id: "order", paths: ["/orders"], experiences: ["orders-populated"] },
+    { id: "review", paths: ["/review/kit/7"], experiences: [] },
+  ] };
+  const { map, code, stdout } = run(
+    { ...APP, "saved/buy.json": JSON.stringify(funnel) },
+    (root) => ["--funnels", path.join(root, "saved")]
+  );
+  assert.equal(code, 0);
+  assert.deepEqual(map.checks.stage_without_walk, ["buy/order", "buy/review"]);
+  assert.equal(JSON.parse(stdout).checks.stage_without_walk, 2);
+});
+
+test("PF-1B: stage listing two walks with one missing on disk stays in stage_without_walk", () => {
+  const funnel = { schema_version: 1, name: "buy", surface: "app", goal: "Buy", stages: [
+    { id: "order", paths: ["/orders"], experiences: ["orders-empty", "orders-populated"] },
+  ] };
+  const { map, code } = run(
+    {
+      ...APP,
+      "saved/buy.json": JSON.stringify(funnel),
+      "experiences/orders-empty.json": validExperience("orders-empty"),
+    },
+    (root) => ["--funnels", path.join(root, "saved")]
+  );
+  assert.equal(code, 0);
+  assert.ok(map.checks.stage_without_walk.includes("buy/order"));
+});
+
+test("PF-1C: empty stub JSON and directory masquerading as experience file are rejected", () => {
+  const funnel = { schema_version: 1, name: "buy", surface: "app", goal: "Buy", stages: [
+    { id: "order", paths: ["/orders"], experiences: ["orders-populated"] },
+  ] };
+  const stub = run(
+    {
+      ...APP,
+      "saved/buy.json": JSON.stringify(funnel),
+      "experiences/orders-populated.json": "{}",
+    },
+    (root) => ["--funnels", path.join(root, "saved")]
+  );
+  assert.equal(stub.code, 0);
+  assert.ok(stub.map.checks.stage_without_walk.includes("buy/order"));
+
+  const dirCase = run(
+    { ...APP, "saved/buy.json": JSON.stringify(funnel) },
+    (root) => ["--funnels", path.join(root, "saved")],
+    (root) => {
+      fs.mkdirSync(path.join(root, "experiences", "orders-populated.json"), { recursive: true });
+    }
+  );
+  assert.equal(dirCase.code, 0);
+  assert.ok(dirCase.map.checks.stage_without_walk.includes("buy/order"));
+});
+
+test("PF-1D: external symlink and broken symlink are rejected without ENOENT", () => {
+  const funnel = { schema_version: 1, name: "buy", surface: "app", goal: "Buy", stages: [
+    { id: "order", paths: ["/orders"], experiences: ["orders-populated"] },
+  ] };
+  const { map, code, stderr } = run(
+    {
+      ...APP,
+      "saved/buy.json": JSON.stringify(funnel),
+      "outside/orders-populated.json": validExperience("orders-populated"),
+    },
+    (root) => ["--funnels", path.join(root, "saved")],
+    (root) => {
+      fs.mkdirSync(path.join(root, "experiences"), { recursive: true });
+      fs.symlinkSync(path.join(root, "outside", "orders-populated.json"), path.join(root, "experiences", "orders-populated.json"));
+      fs.symlinkSync(path.join(root, "outside", "nonexistent.json"), path.join(root, "experiences", "dangling.json"));
+    }
+  );
+  assert.equal(code, 0, stderr);
+  assert.ok(!stderr.includes("ENOENT"));
+  assert.ok(map.checks.stage_without_walk.includes("buy/order"));
+});
+
+test("load.js authority helpers resolve experiences dir, reject symlinks, index by stem and name, and preserve surface", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "load-auth-"));
+  try {
+    const funnel = { schema_version: 1, name: "buy", surface: "app", goal: "Buy", stages: [
+      { id: "order", paths: ["/orders"], experiences: ["saved-orders"] },
+    ] };
+    write(root, {
+      "saved/buy.json": JSON.stringify(funnel),
+      "experiences/saved-orders.json": validExperience("orders-populated"),
+      "outside/ext.json": validExperience("ext"),
+    });
+    fs.symlinkSync(path.join(root, "outside", "ext.json"), path.join(root, "experiences", "ext.json"));
+    fs.symlinkSync(path.join(root, "outside", "missing.json"), path.join(root, "experiences", "broken.json"));
+
+    const savedDir = path.join(root, "saved");
+    const funnelFile = path.join(savedDir, "buy.json");
+    const expDir = path.join(root, "experiences");
+
+    assert.equal(experiencesDirOf(savedDir), expDir);
+    assert.equal(experiencesDirOf(funnelFile), expDir);
+    assert.equal(isRegularFileInside(expDir, path.join(expDir, "saved-orders.json")), true);
+    assert.equal(isRegularFileInside(expDir, path.join(expDir, "ext.json")), false);
+    assert.equal(isRegularFileInside(expDir, path.join(expDir, "broken.json")), false);
+
+    const catalog = loadExperiencesCatalog(funnelFile);
+    assert.equal(catalog.dir, expDir);
+    assert.equal(catalog.byStem.get("saved-orders").experience.name, "orders-populated");
+    assert.equal(catalog.byName.get("orders-populated").stem, "saved-orders");
+    assert.ok(catalog.invalidStems.has("ext"));
+    assert.ok(catalog.invalidStems.has("broken"));
+    assert.deepEqual([...validExperienceStems(savedDir)], ["saved-orders"]);
+
+    const loadedFunnel = loadInput(funnelFile);
+    assert.deepEqual(loadedFunnel.problems, []);
+    assert.equal(loadedFunnel.surface, "app");
+
+    const loadedSingle = loadInput(path.join(expDir, "saved-orders.json"));
+    assert.deepEqual(loadedSingle.problems, []);
+    assert.equal(loadedSingle.surface, null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a repo with no Next.js app folder stops with exit 2 and writes nothing", () => {

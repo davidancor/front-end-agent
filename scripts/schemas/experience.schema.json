@@ -171,6 +171,8 @@
         "today_is": { "type": "string", "minLength": 1, "description": "What the page does today when it does not do what it should, in plain words." },
         "min": { "type": "number" },
         "max": { "type": "number" },
+        "operation_ids": { "type": "array", "minItems": 1, "maxItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "\\S" } },
+        "use_case_ids": { "type": "array", "minItems": 1, "maxItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "\\S" } },
         "steps": {
           "type": "array",
           "minItems": 1,
@@ -192,7 +194,8 @@
         { "if": { "required": ["do"], "properties": { "do": { "const": "scroll" } } }, "then": { "required": ["px"] } },
         { "if": { "required": ["do"], "properties": { "do": { "const": "wait" } } }, "then": { "required": ["ms"] } },
         { "if": { "required": ["do"], "properties": { "do": { "const": "expect" } } }, "then": { "required": ["read", "matches"] } },
-        { "if": { "required": ["do"], "properties": { "do": { "const": "cases" } } }, "then": { "required": ["on", "min", "max"] } }
+        { "if": { "required": ["do"], "properties": { "do": { "const": "cases" } } }, "then": { "required": ["on", "min", "max"] } },
+        { "if": { "required": ["do"], "properties": { "do": { "enum": ["setup", "wait", "scroll", "shot", "reload"] } } }, "then": { "not": { "anyOf": [{ "required": ["operation_ids"] }, { "required": ["use_case_ids"] }] } } }
       ]
     }
   }

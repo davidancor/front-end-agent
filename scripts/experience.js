@@ -34,8 +34,9 @@ async function sweepAfterWalks({ browser, opts, url, block }) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.sweep) refuseSignedInSweep(opts.auth);
-  const { experiences, problems } = loadInput(opts.input, { stage: opts.stage });
+  const { experiences, problems, surface } = loadInput(opts.input, { stage: opts.stage });
   if (problems.length) throw new Error(problems.join("\n"));
+  const strict = Boolean(opts.strict || surface === "app");
   const url = opts.sweep ? sweepUrl(experiences, opts.base) : null;
 
   const started = new Date();
@@ -59,7 +60,7 @@ async function main() {
     return { entries: walked, ...swept, driver: { ...info, launches: adapter.launches } };
   });
 
-  const ledger = buildLedger({ runId, started: started.toISOString(), base: opts.base, driver, entries, sweep });
+  const ledger = buildLedger({ runId, started: started.toISOString(), base: opts.base, driver, entries, sweep, strict });
   ledger.review_id = crypto.randomUUID();
   for (const [walkIndex, walk] of ledger.experiences.entries()) {
     for (const [windowIndex, visit] of walk.windows.entries()) {

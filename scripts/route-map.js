@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { readSource } = require("./lib/route-source");
 const { buildRouteMap } = require("./lib/route-graph");
-const { readJson, schemaProblems } = require("./lib/load");
+const { readJson, schemaProblems, validExperienceStems } = require("./lib/load");
 
 const USAGE = "usage: node route-map.js <repo> --out <dir> [--funnels <saved funnels dir>]";
 
@@ -41,7 +41,11 @@ function readFunnels(dir) {
 
 function main() {
   const { repo, out, funnels } = parseArgs(process.argv.slice(2));
-  const map = buildRouteMap(readSource(repo), funnels ? readFunnels(funnels) : null);
+  const map = buildRouteMap(
+    readSource(repo),
+    funnels ? readFunnels(funnels) : null,
+    funnels ? validExperienceStems(funnels) : null
+  );
   fs.mkdirSync(out, { recursive: true });
   const file = path.join(out, "route-map.json");
   fs.writeFileSync(file, JSON.stringify(map, null, 2) + "\n");
