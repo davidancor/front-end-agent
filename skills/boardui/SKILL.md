@@ -5,7 +5,7 @@ license: MIT
 compatibility: "Requires Node.js and npm for BoardUI installation."
 metadata:
   author: "David Ancor"
-  version: "0.13.0"
+  version: "0.14.0"
 ---
 
 # BoardUI
