@@ -4,6 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const W = require("./journey-words");
 const { appCohort, cohortProblem } = require("./contracts");
+const { readVerificationPack } = require("./interface-contract");
+
+const INTERACTIVE_ACTIONS = new Set(["click", "type", "select"]);
+const SLOW_TTI_MS = 3000;
 
 const LAWS_OF_UX = [
   { key: "jakob", name: "Jakob's Law", focus: "Familiar placements and conventions" },
@@ -77,9 +81,9 @@ const pick = (entries, size) => darkOf(entries, size)[0] || entries.find((e) => 
 
 // The step records a walk counts: setup steps stay out, case walks are flattened in.
 function walkSteps(entry) {
-  return entry.steps.flatMap((s) => {
+  return (entry.steps || []).flatMap((s) => {
     if (s.do === "setup" || s.skipped) return [];
-    return s.do === "cases" ? s.walks.flatMap((w) => w.steps) : [s];
+    return s.do === "cases" ? (s.walks || []).flatMap((w) => w.steps || []) : [s];
   });
 }
 
@@ -241,21 +245,143 @@ function effortSummaryOf(decisions) {
   }));
 }
 
-function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions, runDir }) {
+function uniqueWalkGroups(experiences) {
+  const groups = new Map();
+  for (const e of experiences || []) {
+    if (!e || typeof e.name !== "string") continue;
+    if (!groups.has(e.name)) groups.set(e.name, []);
+    groups.get(e.name).push(e);
+  }
+  return groups;
+}
+
+function walkCoverageType(entries) {
+  const types = new Set(entries.map((e) => e.coverage_type).filter((v) => typeof v === "string" && v));
+  if (types.has("blocked_by_product_defect")) return "blocked_by_product_defect";
+  if (types.has("task_complete")) return "task_complete";
+  if (types.has("render_only")) return "render_only";
+  return "";
+}
+
+function isLoadingWalk(name, entries) {
+  return name.endsWith("-loading") || entries.some((e) => e.trace?.state === "loading");
+}
+
+function isPopulatedWalk(name, entries) {
+  return name.endsWith("-populated") || entries.some((e) => e.trace?.state === "populated");
+}
+
+function isSlowWalk(name, entries) {
+  const loading = isLoadingWalk(name, entries);
+  return entries.some((e) =>
+    e.page?.slow_tti === true ||
+    (!loading && e.page?.slow_tti !== false && typeof e.page?.tti_ms === "number" && e.page.tti_ms > SLOW_TTI_MS)
+  );
+}
+
+function coverageOf({ ledger, findings, app, packFile }) {
+  const experiences = Array.isArray(ledger?.experiences) ? ledger.experiences : [];
+  const groups = uniqueWalkGroups(experiences);
+  const hasSignal = Boolean(
+    app ||
+    packFile ||
+    experiences.some((e) => e && (e.coverage_type || e.trace || e.page?.slow_tti === true)) ||
+    [...groups.entries()].some(([name, entries]) => isSlowWalk(name, entries)) ||
+    (findings || []).some((f) => f && (f.defect_tag || f.source))
+  );
+  if (!hasSignal) return null;
+
+  let taskComplete = 0;
+  let renderOnly = 0;
+  let blockedByDefect = 0;
+  let interactivePopulated = 0;
+  let passivePopulated = 0;
+  let slowRoutes = 0;
+  const walkedUseCases = new Set();
+  const taskCompleteUseCases = new Set();
+
+  for (const [name, entries] of groups.entries()) {
+    const covType = walkCoverageType(entries);
+    const ucs = new Set();
+    for (const e of entries) {
+      for (const uc of Array.isArray(e.trace?.use_case_ids) ? e.trace.use_case_ids : []) {
+        if (typeof uc === "string" && uc.trim()) {
+          ucs.add(uc.trim());
+          walkedUseCases.add(uc.trim());
+        }
+      }
+    }
+    if (covType === "task_complete") {
+      taskComplete += 1;
+      for (const uc of ucs) taskCompleteUseCases.add(uc);
+    } else if (covType === "render_only") {
+      renderOnly += 1;
+    } else if (covType === "blocked_by_product_defect") {
+      blockedByDefect += 1;
+    }
+    if (isPopulatedWalk(name, entries)) {
+      const interactive = entries.some((e) => walkSteps(e).some((s) => INTERACTIVE_ACTIONS.has(s.do)));
+      if (interactive) interactivePopulated += 1;
+      else passivePopulated += 1;
+    }
+    if (isSlowWalk(name, entries)) slowRoutes += 1;
+  }
+
+  let packUseCaseCount = null;
+  if (packFile) {
+    const { pack } = readVerificationPack(packFile);
+    if (pack && pack.use_case_ids.size > 0) packUseCaseCount = pack.use_case_ids.size;
+  }
+
+  return {
+    taskComplete,
+    taskCompleteUseCases: taskCompleteUseCases.size,
+    renderOnly,
+    blockedByDefect,
+    totalUseCases: packUseCaseCount !== null ? packUseCaseCount : walkedUseCases.size,
+    interactivePopulated,
+    passivePopulated,
+    slowRoutes,
+  };
+}
+
+function isRequirementFailure(f) {
+  if (typeof f.defect_tag === "string" && f.defect_tag.trim()) return true;
+  const hasTrace = Boolean(
+    (Array.isArray(f.story_ids) && f.story_ids.length) ||
+    (Array.isArray(f.use_case_ids) && f.use_case_ids.length) ||
+    (Array.isArray(f.tr_ids) && f.tr_ids.length) ||
+    (typeof f.operation_id === "string" && f.operation_id.trim())
+  );
+  return typeof f.severity === "number" && f.severity >= 3 && hasTrace;
+}
+
+function buildModel({ ledger, stageData, funnels, findings, app, evidence, decisions, runDir, packFile }) {
   const ordered = [...funnels].sort((a, b) => Number(b.main === true) - Number(a.main === true));
   const ctx = { ledger, stageData, findings, cohort: { app, evidence } };
   const sources = Object.values((stageData && stageData.funnels) || {}).flatMap((f) => (f.stages || []).flatMap((s) => (s.observations || []).map((o) => o.source))).filter(Boolean);
   const labels = Object.fromEntries(ordered.flatMap((f) => f.stages.map((s) => [`${f.name}/${s.id}`, s.label || s.id])));
+  const enrichedFindings = findings.map((f) => ({
+    ...f,
+    traceLabel: traceText(f),
+    defectTag: typeof f.defect_tag === "string" ? f.defect_tag : "",
+    source: typeof f.source === "string" && f.source.trim() ? f.source.trim() : "loopback",
+    decision: decisions?.proposals.get(f.code),
+    stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage,
+  }));
   return {
+    app: Boolean(app),
     run: { id: ledger.run_id, date: ledger.started.slice(0, 10), base: ledger.base, driver: ledger.driver, sizes: SIZES.filter((s) => ledger.experiences.some((e) => e.size === s)) },
     sources: W.sourceNames(sources),
+    coverage: coverageOf({ ledger, findings, app, packFile }),
     squint: squintOf(ledger),
     cognitive: cognitiveOf(findings),
     effortSummary: effortSummaryOf(decisions),
     methods: methodsOf(runDir),
     journeys: ordered.map((funnel, i) => journeyOf({ funnel, number: i + 1, funnels: ordered, ctx })),
     historical: !decisions,
-    findings: findings.map((f) => ({ ...f, traceLabel: traceText(f), decision: decisions?.proposals.get(f.code), stageLabel: labels[`${f.funnel}/${f.stage}`] || labels[Object.keys(labels).find((k) => k.endsWith(`/${f.stage}`))] || f.stage })),
+    requirementsFailures: enrichedFindings.filter(isRequirementFailure),
+    findings: enrichedFindings,
     approving: approvalRows(ledger, "proposed"),
     saved: approvalRows(ledger, "approved"),
     technical: technicalOf(ledger),

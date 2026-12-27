@@ -377,6 +377,236 @@ function verifyApprovalOfOtherTheme({ variant }) {
   assert.ok(row.includes(LIGHT_DRIFT), `a failure in the light walk shows in the row: ${row}`);
 }
 
+const os = require("os");
+
+function runMapPageSync(args) {
+  const run = spawnSync(process.execPath, [path.join(__dirname, "..", "map-page.js"), ...args], { encoding: "utf8" });
+  assert.ifError(run.error);
+  assert.strictEqual(run.status, 0, `map-page.js failed: ${run.stderr || run.stdout}`);
+  const out = JSON.parse(run.stdout.trim()).out;
+  return { out, html: fs.readFileSync(out, "utf8") };
+}
+
+function makeCoverageFixture(tmp) {
+  const runDir = path.join(tmp, "run");
+  const funnelsDir = path.join(tmp, "funnels");
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.mkdirSync(funnelsDir, { recursive: true });
+
+  const funnel = {
+    schema_version: 1,
+    name: "app-core",
+    title: "Core signed-in flows",
+    goal: "Complete signed-in tasks",
+    surface: "app",
+    main: true,
+    stages: [
+      { id: "create-post", label: "Create post", paths: ["/content/social"], experiences: ["create-post-populated"] },
+      { id: "brand-kit", label: "Brand kit", paths: ["/brand"], experiences: ["brand-kit-populated"] },
+      { id: "agents", label: "Agents", paths: ["/agents"], experiences: ["agents-populated"] },
+    ],
+  };
+  fs.writeFileSync(path.join(funnelsDir, "app-core.json"), JSON.stringify(funnel));
+
+  const baseEntry = (name, size, extra) => ({
+    name,
+    status: "approved",
+    goal: `Walk ${name}`,
+    size,
+    theme: "dark",
+    viewport: size === "phone" ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+    totals: { clicks: 0, keys: 0, scroll_px: 0, scroll_screens: 0 },
+    expectations: [],
+    windows: [],
+    steps: [],
+    ...extra,
+  });
+
+  const ledger = {
+    run_id: "20261227-022300-abcd",
+    started: "2026-12-27T02:23:00Z",
+    base: "http://127.0.0.1:3000",
+    driver: { tool: "playwright", version: "1.63.0", from: "plugin", launches: 1 },
+    experiences: [
+      // Same task_complete populated walk on phone + desktop must count ONCE.
+      baseEntry("create-post-populated", "phone", {
+        coverage_type: "task_complete",
+        trace: { state: "populated", story_ids: ["US-1"], use_case_ids: ["UC-1"], tr_ids: ["TR-1"], operation_ids: ["POST /posts"] },
+        steps: [{ do: "setup" }, { do: "click", clicks: 1, keys: 0, scroll_px: 0 }, { do: "type", clicks: 0, keys: 5, scroll_px: 0 }],
+        page: { tti_ms: 1200, slow_tti: false },
+      }),
+      baseEntry("create-post-populated", "desktop", {
+        coverage_type: "task_complete",
+        trace: { state: "populated", story_ids: ["US-1"], use_case_ids: ["UC-1"], tr_ids: ["TR-1"], operation_ids: ["POST /posts"] },
+        steps: [{ do: "click", clicks: 1, keys: 0, scroll_px: 0 }, { do: "type", clicks: 0, keys: 5, scroll_px: 0 }],
+        page: { tti_ms: 900, slow_tti: false },
+      }),
+      // Passive populated render_only walk with slow TTI across phone + desktop counts ONCE.
+      baseEntry("brand-kit-populated", "phone", {
+        coverage_type: "render_only",
+        trace: { state: "populated", use_case_ids: ["UC-2"] },
+        steps: [{ do: "setup" }, { do: "expect", clicks: 0, keys: 0, scroll_px: 0 }],
+        page: { tti_ms: 4200, slow_tti: true },
+      }),
+      baseEntry("brand-kit-populated", "desktop", {
+        coverage_type: "render_only",
+        trace: { state: "populated", use_case_ids: ["UC-2"] },
+        steps: [{ do: "expect", clicks: 0, keys: 0, scroll_px: 0 }],
+        page: { tti_ms: 3800, slow_tti: true },
+      }),
+      // Blocked walk with an interactive step across phone + desktop counts ONCE.
+      baseEntry("agents-populated", "phone", {
+        coverage_type: "blocked_by_product_defect",
+        trace: { state: "populated", use_case_ids: ["UC-3"] },
+        steps: [{ do: "click", clicks: 1, keys: 0, scroll_px: 0 }],
+        page: { tti_ms: 1500 },
+      }),
+      baseEntry("agents-populated", "desktop", {
+        coverage_type: "blocked_by_product_defect",
+        trace: { state: "populated", use_case_ids: ["UC-3"] },
+        steps: [{ do: "click", clicks: 1, keys: 0, scroll_px: 0 }],
+        page: { tti_ms: 1400 },
+      }),
+      // Explicit -loading walk with tti_ms > 3000 is exempt from slowRoutes.
+      baseEntry("agents-loading", "phone", {
+        coverage_type: "render_only",
+        trace: { state: "loading" },
+        steps: [{ do: "expect", clicks: 0, keys: 0, scroll_px: 0 }],
+        page: { tti_ms: 5100 },
+      }),
+    ],
+  };
+  fs.writeFileSync(path.join(runDir, "ledger.json"), JSON.stringify(ledger));
+
+  const findings = [
+    {
+      code: "F1",
+      bucket: "critical issue",
+      funnel: "app-core",
+      stage: "agents",
+      body: "hands",
+      method: "product-ux/task-complete: primary create entry works",
+      severity: 4,
+      problem: "No button exists to create an agent on /agents",
+      fix: "Add a Create agent button on /agents",
+      evidence: [{ kind: "measured", what: "live-agents.png" }],
+      story_ids: ["US-3"],
+      use_case_ids: ["UC-3"],
+      tr_ids: ["TR-3"],
+      operation_id: "POST /agents",
+      defect_tag: "missing_ui_entry",
+      source: "live",
+    },
+    {
+      code: "F2",
+      bucket: "ux problem",
+      funnel: "app-core",
+      stage: "brand-kit",
+      body: "brain",
+      method: "product-ux/tti: route settles within 3s",
+      severity: 3,
+      problem: "Brand kit takes 4.2s before content renders",
+      fix: "Prefetch brand tokens on workspace boot",
+      evidence: [{ kind: "measured", what: "ledger: brand-kit-populated" }],
+      use_case_ids: ["UC-2"],
+    },
+    {
+      code: "F3",
+      bucket: "recommendation",
+      funnel: "app-core",
+      stage: "create-post",
+      body: "eyes",
+      method: "visual-hierarchy: tighten caption spacing",
+      severity: 2,
+      problem: "Secondary caption sits 4px wider than its label",
+      fix: "Align caption padding to 12px",
+      evidence: [{ kind: "measured", what: "ledger: create-post-populated" }],
+    },
+  ];
+  const findingsFile = path.join(runDir, "findings.json");
+  fs.writeFileSync(findingsFile, JSON.stringify(findings));
+
+  const writePack = (name, useCases) => {
+    const file = path.join(tmp, name);
+    fs.writeFileSync(file, JSON.stringify({
+      features: [{ id: "feat-1", use_case_ids: useCases, story_ids: ["US-1"] }],
+      test_bindings: [{ test_row_id: "TR-1" }],
+    }));
+    return file;
+  };
+  const pack1 = writePack("pack-1.json", ["UC-1"]);
+  const pack2 = writePack("pack-2.json", ["UC-1", "UC-2"]);
+  return { runDir, funnelsDir, findingsFile, pack1, pack2 };
+}
+
+function verifyVerificationPackAndDedup() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "map-cov-"));
+  try {
+    const { runDir, funnelsDir, findingsFile, pack1, pack2 } = makeCoverageFixture(tmp);
+
+    // Explicit --verification-pack with 1 use case -> denominator is 1 / 1 (phone + desktop deduplicated).
+    const r1 = runMapPageSync([runDir, "--funnels", funnelsDir, "--findings", findingsFile, "--app", "--verification-pack", pack1]);
+    assert.ok(r1.html.includes("Task complete: 1 / 1 use cases"), "1-UC pack sets denominator to 1 / 1");
+    assert.ok(r1.html.includes("Render only: 2"), "render_only counts unique walks (brand-kit-populated + agents-loading), not viewports");
+    assert.ok(r1.html.includes("Blocked by product defect: 1"), "blocked walk deduplicated across phone + desktop");
+    assert.ok(r1.html.includes("Interactive populated: 2"), "interactive populated counts unique walks (create-post + agents)");
+    assert.ok(r1.html.includes("cov-warn'>Passive populated: 1"), "passive populated counts once and is highlighted");
+    assert.ok(r1.html.includes("cov-warn'>Slow routes (&gt;3s): 1"), "slow routes counts once and exempts -loading walks");
+
+    // Changing pack from 1 to 2 use cases changes rendered denominator from 1 / 1 to 1 / 2.
+    const r2 = runMapPageSync([runDir, "--funnels", funnelsDir, "--findings", findingsFile, "--app", "--verification-pack", pack2]);
+    assert.ok(r2.html.includes("Task complete: 1 / 2 use cases"), "2-UC pack changes denominator to 1 / 2");
+    assert.ok(!r2.html.includes("Task complete: 1 / 1 use cases"), "old 1 / 1 denominator is replaced");
+
+    // Handoff.json fallback (no --verification-pack flag, relative path resolved from runDir).
+    const relPack = path.relative(runDir, pack2);
+    fs.writeFileSync(path.join(runDir, "handoff.json"), JSON.stringify({ verification_pack: relPack }));
+    const rHandoff = runMapPageSync([runDir, "--funnels", funnelsDir, "--findings", findingsFile, "--app"]);
+    assert.ok(rHandoff.html.includes("Task complete: 1 / 2 use cases"), "handoff.json verification_pack sets denominator when flag is omitted");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function verifyRequirementsFailuresSection() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "map-req-"));
+  try {
+    const { runDir, funnelsDir, findingsFile, pack2 } = makeCoverageFixture(tmp);
+    const { html } = runMapPageSync([runDir, "--funnels", funnelsDir, "--findings", findingsFile, "--app", "--verification-pack", pack2]);
+
+    const reqHeading = "<h2>Requirements and task failures</h2>";
+    const topHeading = "<h2>The top 3 problems</h2>";
+    assert.ok(html.includes(reqHeading), "Requirements and task failures heading is rendered");
+    assert.ok(html.includes(topHeading), "The top N problems heading is still rendered");
+    assert.ok(html.indexOf(reqHeading) < html.indexOf(topHeading), "Requirements and task failures appears BEFORE The top N problems");
+
+    const reqSection = section(html, "Requirements and task failures");
+    for (const h of ["Code", "Step", "Story / Op / UC / TR", "Defect tag", "Source", "Problem", "Exact change", "Proof", "Confidence", "Status"]) {
+      assert.ok(reqSection.includes(`<th>${h}</th>`), `requirements table has header: ${h}`);
+    }
+
+    const f1 = rowOf(reqSection, "F1");
+    assert.ok(f1.includes("missing_ui_entry"), "F1 shows its defect_tag");
+    assert.ok(f1.includes("<td>live</td>"), "F1 shows source=live");
+    assert.ok(f1.includes("US-3") && f1.includes("UC-3") && f1.includes("TR-3") && f1.includes("POST /agents"), "F1 shows full trace");
+
+    const f2 = rowOf(reqSection, "F2");
+    assert.ok(f2.includes("<td>loopback</td>"), "F2 defaults source to loopback");
+    assert.ok(f2.includes("UC-2"), "severity>=3 traced finding appears in requirements failures");
+
+    assert.ok(!reqSection.includes("<td>F3</td>"), "low-severity untagged polish finding stays out of requirements failures");
+    assert.ok(section(html, "The top 3 problems").includes("<td>F3</td>"), "polish finding remains in top problems table");
+
+    // Empty requirements failures on an --app board renders clean empty line.
+    const polishOnly = path.join(runDir, "polish-findings.json");
+    fs.writeFileSync(polishOnly, JSON.stringify([JSON.parse(fs.readFileSync(findingsFile, "utf8"))[2]]));
+    const emptyApp = runMapPageSync([runDir, "--funnels", funnelsDir, "--findings", polishOnly, "--app", "--verification-pack", pack2]);
+    assert.ok(emptyApp.html.includes("No requirements or task failures recorded in this run."), "--app board with 0 requirements failures shows clean empty line");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 function verifyDecisions() {
   const run = spawnSync(process.execPath, ["--test", path.join(__dirname, "decisions.test.js")], { encoding: "utf8" });
   assert.ifError(run.error);
@@ -384,6 +614,8 @@ function verifyDecisions() {
 }
 
 const extra = [
+  ["--verification-pack and handoff.json set totalUseCases authoritatively and deduplicate walks across viewports", verifyVerificationPackAndDedup],
+  ["board renders Requirements and task failures ahead of The top problems with defect_tag and live/loopback source", verifyRequirementsFailuresSection],
   ["the board and handoff share decision coverage and selection rules", verifyDecisions],
   ["the journey page shows each window with its screenshot, landing first", verifyWindowSection],
   ["a first tap that changes nothing makes the control dead, whatever a later tap does", verifyFirstTapVerdict],
@@ -400,5 +632,25 @@ const extra = [
   ["a step card counts the visitor's own steps and leaves out the walks of a cases step", verifyPathCost],
   ["a step card shows each story field the stage holds, with a plain label, and nothing for a stage without them", verifyStageStory],
 ];
+
+if (require.main === module) {
+  const standalone = [
+    ["--verification-pack and handoff.json set totalUseCases authoritatively and deduplicate walks across viewports", verifyVerificationPackAndDedup],
+    ["board renders Requirements and task failures ahead of The top problems with defect_tag and live/loopback source", verifyRequirementsFailuresSection],
+    ["a first tap that changes nothing makes the control dead, whatever a later tap does", verifyFirstTapVerdict],
+    ["the journey page has a sentence for a tap that changes nothing", verifyNoEffectSentence],
+  ];
+  let failed = 0;
+  for (const [name, fn] of standalone) {
+    try {
+      fn();
+      console.log(`PASS ${name}`);
+    } catch (e) {
+      failed += 1;
+      console.error(`FAIL ${name}: ${e.message}`);
+    }
+  }
+  process.exitCode = failed ? 1 : 0;
+}
 
 module.exports = { extra, buildPages, verifyJourney, verifyWords, verifyFallbacks, verifyBoard, verifyStepCard, verifyOneEntry, verifyNotWalked, verifyProposed, verifyFailed, verifyErrors };

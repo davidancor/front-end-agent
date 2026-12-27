@@ -10,8 +10,8 @@ const { windowsModel } = require("./lib/map-windows");
 const { BODIES } = require("./lib/journey-words");
 const { readCohortEvidence, decisionReview, isHistoricalReview, findingsProblems } = require("./lib/contracts");
 
-const USAGE = "usage: node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--app] [--cohort-evidence <trusted-file>] [--open]";
-const VALUE_FLAGS = ["funnels", "customer", "headline", "findings", "title", "cohort-evidence"];
+const USAGE = "usage: node map-page.js <run-dir> --funnels <dir> [--customer <file>] [--headline <text>] [--findings <file>] [--title <text>] [--app] [--cohort-evidence <trusted-file>] [--verification-pack <file>] [--open]";
+const VALUE_FLAGS = ["funnels", "customer", "headline", "findings", "title", "cohort-evidence", "verification-pack"];
 const CUSTOMER_LINES = 60;
 const FINDING_FIELDS = ["body", "method"];
 
@@ -71,6 +71,22 @@ function readCustomer(file) {
   return fs.readFileSync(file, "utf8").split("\n").slice(0, CUSTOMER_LINES).join("\n");
 }
 
+function resolvePackFile(runDir, flagValue) {
+  if (flagValue) return path.resolve(flagValue);
+  const handoffFile = path.join(runDir, "handoff.json");
+  if (!fs.existsSync(handoffFile)) return null;
+  try {
+    const handoff = JSON.parse(fs.readFileSync(handoffFile, "utf8"));
+    if (typeof handoff?.verification_pack !== "string" || !handoff.verification_pack.trim()) return null;
+    const candidate = path.isAbsolute(handoff.verification_pack)
+      ? handoff.verification_pack
+      : path.resolve(runDir, handoff.verification_pack);
+    return fs.existsSync(candidate) && fs.statSync(candidate).isFile() ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const ledgerFile = path.join(args.runDir, "ledger.json");
@@ -79,6 +95,7 @@ function main() {
   const findings = readFindings(args.findings);
   const funnels = readFunnels(path.resolve(args.funnels));
   const cohortFile = args["cohort-evidence"];
+  const packFile = resolvePackFile(args.runDir, args["verification-pack"]);
   const ledger = readJson(ledgerFile);
   let decisions;
   if (findings && !isHistoricalReview(args.runDir, ledger)) {
@@ -96,6 +113,7 @@ function main() {
     app: args.app || Boolean(cohortFile),
     evidence: cohortFile ? readCohortEvidence(cohortFile) : undefined,
     runDir: args.runDir,
+    packFile,
   });
   const windows = windowsModel({ ledger, findings: model.findings, runDir: args.runDir });
   const title = args.title || "The customer journey";
