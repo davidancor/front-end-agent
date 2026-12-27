@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { isDeepStrictEqual } = require("node:util");
 const { schemaProblems, readJson } = require("./load");
-const { traceProblems } = require("./interface-contract");
+const { traceProblems, walkTraceProblems, hasMatchingBlockedDefectFinding } = require("./interface-contract");
 
 // A count under SMALL_SAMPLE gets the note SMALL_SAMPLE_NOTE. A schema cannot import a number, so no schema holds it.
 const SMALL_SAMPLE = 30;
@@ -156,10 +156,26 @@ const ACTION_CHECKS = new Map([
   ["add", ["attention", "effort"]],
 ]);
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const LOCAL_EVIDENCE_FILE_RE = /(?:^|[\s(:`"'=])([A-Za-z0-9._/-]+\.(?:png|jpe?g|webp|txt|md|json|html|har|log))(?=$|[\s),;:`"'\]])/gi;
 const written = (value) => typeof value === "string" && value.trim().length > 0;
 const stateKey = ({ name, size, theme, visit_id }) => JSON.stringify([name, size, theme, visit_id]);
 
-function inventoryItems(ledger, problems, runDir, inspections = []) {
+function liveEvidenceHref(runDir, finding) {
+  for (const ev of Array.isArray(finding?.evidence) ? finding.evidence : []) {
+    if (!written(ev?.what)) continue;
+    const text = ev.what.trim();
+    const direct = evidenceLink(runDir, text);
+    if (direct) return direct;
+    for (const match of text.matchAll(LOCAL_EVIDENCE_FILE_RE)) {
+      const candidate = match[1].replace(/^\.\//, "");
+      const href = evidenceLink(runDir, candidate);
+      if (href) return href;
+    }
+  }
+  return null;
+}
+
+function inventoryItems(ledger, problems, runDir, inspections = [], findings = []) {
   const reviews = new Map();
   if (!Array.isArray(inspections)) problems.push("inspections must be an array");
   else for (const review of inspections) {
@@ -174,9 +190,14 @@ function inventoryItems(ledger, problems, runDir, inspections = []) {
   if (!walks.length) problems.push("ledger has no review walks");
   for (const walk of walks) {
     const { name, size, theme, windows, error } = walk || {};
-    if (error) problems.push(`walk ${name} ${size}/${theme} ended before it could verify coverage`);
-    if (![name, size, theme].every(written) || !Array.isArray(windows) || !windows.length) {
+    const blockedWalk = walk?.coverage_type === "blocked_by_product_defect" && hasMatchingBlockedDefectFinding(walk, findings);
+    if (error && !blockedWalk) problems.push(`walk ${name} ${size}/${theme} ended before it could verify coverage`);
+    if (![name, size, theme].every(written)) {
       problems.push("ledger walk needs name, size, theme and required windows");
+      continue;
+    }
+    if (!Array.isArray(windows) || !windows.length) {
+      if (!blockedWalk) problems.push("ledger walk needs name, size, theme and required windows");
       continue;
     }
     for (const window of windows) {
@@ -275,6 +296,11 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
   const historical = isHistoricalReview(runDir, ledger);
   if (historical) {
     if (beforeRanking) problems.push("Ranking requires a current review with inventory and decisions.");
+    for (const finding of findings || []) {
+      if (finding?.source === "live" && !liveEvidenceHref(runDir, finding)) {
+        problems.push(`${finding.code} (source: live) needs at least one evidence entry referencing a nonempty local file in ${runDir}`);
+      }
+    }
     return { historical, problems, proposals };
   }
 
@@ -292,7 +318,7 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
     return { historical, problems, proposals };
   }
 
-  const { items, states } = inventoryItems(ledger || {}, problems, runDir, data.inspections);
+  const { items, states } = inventoryItems(ledger || {}, problems, runDir, data.inspections, findings || []);
   const ranked = new Map((findings || []).map((finding) => [finding.code, finding]));
   const additions = new Set();
   for (const [index, decision] of data.decisions.entries()) {
@@ -335,7 +361,26 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
     if (gap !== -1) problems.push(`${id} is missing coverage at ${item.wordCount ? `word ${gap}` : "the item"}`);
   }
   for (const [code, finding] of ranked) {
-    if (!proposals.has(code) && !/^none$/i.test(finding.fix.trim())) problems.push(`${code} needs exactly one decision for its exact change`);
+    if (proposals.has(code)) continue;
+    if (finding.source === "live") {
+      const href = liveEvidenceHref(runDir, finding);
+      if (!href) {
+        problems.push(`${code} (source: live) needs at least one evidence entry referencing a nonempty local file in ${runDir}`);
+      } else if (!/^none$/i.test(finding.fix.trim())) {
+        proposals.set(code, {
+          action: "live",
+          reason: finding.problem,
+          state: null,
+          change: finding.fix,
+          confidence: 100,
+          href,
+          problems: [],
+          eligible: true,
+        });
+      }
+      continue;
+    }
+    if (!/^none$/i.test(finding.fix.trim())) problems.push(`${code} needs exactly one decision for its exact change`);
   }
   if (problems.length) for (const proposal of proposals.values()) proposal.eligible = false;
   return { historical, problems, proposals };
@@ -344,7 +389,13 @@ function decisionReview(runDir, ledger, findings, { beforeRanking = false } = {}
 function readDecisionReview(runDir, findings, options) {
   const file = path.join(runDir, "ledger.json");
   if (!fs.existsSync(file) && !options?.beforeRanking && !fs.existsSync(path.join(runDir, "decisions.json"))) {
-    return { historical: true, problems: [], proposals: new Map() };
+    const problems = [];
+    for (const finding of findings || []) {
+      if (finding?.source === "live" && !liveEvidenceHref(runDir, finding)) {
+        problems.push(`${finding.code} (source: live) needs at least one evidence entry referencing a nonempty local file in ${runDir}`);
+      }
+    }
+    return { historical: true, problems, proposals: new Map() };
   }
   const { data, problems } = readJson(file);
   return problems ? { problems, proposals: new Map() } : decisionReview(runDir, data, findings, options);
@@ -440,6 +491,24 @@ function contentProblems(handoff, runDir, options) {
     const packFile = typeof handoff.verification_pack === "string" ? handoff.verification_pack : null;
     if (contractFiles.length || packFile) {
       problems.push(...traceProblems({ findings: list, contractFiles, packFile }));
+    }
+    if (options?.app) {
+      const ledgerRel = written(first) ? first : "ledger.json";
+      if (inside(runDir, ledgerRel) && isFile(path.resolve(runDir, ledgerRel))) {
+        const ledgerRead = readJson(path.resolve(runDir, ledgerRel));
+        const ledgerData = !ledgerRead.problems && isObject(ledgerRead.data) ? ledgerRead.data : null;
+        const walks = Array.isArray(ledgerData?.experiences) ? ledgerData.experiences : [];
+        const hasWalkTrace = walks.some((w) => isObject(w) && (w.coverage_type || (Array.isArray(w.trace?.operation_ids) && w.trace.operation_ids.length > 0)));
+        if (ledgerData && (contractFiles.length || packFile || hasWalkTrace)) {
+          problems.push(...walkTraceProblems({
+            ledger: ledgerData,
+            findings: list,
+            contractFiles,
+            packFile,
+            skipContractProblems: Boolean(contractFiles.length || packFile),
+          }));
+        }
+      }
     }
   }
   return { problems, count: list ? list.length : 0 };

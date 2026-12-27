@@ -7,7 +7,7 @@ const { collectFacts, scratchFacts, IDLE_MS } = require("./facts");
 const { AUTH_FAILURE } = require("./driver/auth");
 const F = require("./page-facts");
 const { execStep, shootFailure, makeContext, validateVerification, firstVisit, readProof, approvedFields, publicDestination, observeOutcome } = require("./steps");
-const { totalsOf, budgetOf } = require("./ledger");
+const { totalsOf, budgetOf, SLOW_TTI_MS } = require("./ledger");
 const { pagePasses } = require("./passes");
 const { landingCandidates, blurFirstScreen } = require("./blur");
 
@@ -20,6 +20,7 @@ const WINDOW_KINDS = new Set(["click", "type", "clear", "select", "press", "scro
 const WINDOW_SETTLE_MS = 500;
 const zeroCost = () => ({ clicks: 0, keys: 0, scroll_px: 0 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isLoadingWalk = (exp) => exp?.trace?.state === "loading" || (typeof exp?.name === "string" && exp.name.endsWith("-loading"));
 
 // Runs in the page. Helpers stay inside this function so evaluate does not close over Node.
 function hideOutsidePinned() {
@@ -171,7 +172,9 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth 
   state.page = await browser.newPage({ viewport: size.viewport, theme, block });
   state.ctx = makeContext({ page: state.page, size, exp, runDir, relDir });
   const shot = path.join(relDir, "first-paint.png");
-  const loaded = await state.page.goto(url, { idleMs: IDLE_MS, paintShot: path.join(runDir, shot) });
+  const loadingWalk = isLoadingWalk(exp);
+  const loaded = await state.page.goto(url, { idleMs: loadingWalk ? 0 : IDLE_MS, paintShot: path.join(runDir, shot), waitReady: !loadingWalk });
+  if (Number.isFinite(loaded.tti_ms)) state.ttiMs = Math.round(loaded.tti_ms);
   if (exp.verification) {
     if (loaded.status < 200 || loaded.status >= 300 || !loaded.status || !publicDestination(loaded.url, url)) {
       throw new Error("Missing or incorrect arrival document");
@@ -184,6 +187,10 @@ async function walkSteps({ browser, exp, size, theme, base, runDir, block, auth 
     await noteWindow(state, { id: "arrive", window: "landing" }, true);
   }
   state.facts = await collectFacts({ browser, page: state.page, url, size, theme, block, runDir, relDir, paint: { ...loaded.paint, shot } });
+  if (state.ttiMs !== null) {
+    state.facts.page.tti_ms = state.ttiMs;
+    state.facts.page.slow_tti = !loadingWalk && state.ttiMs > SLOW_TTI_MS;
+  }
   const leading = exp.steps.findIndex((s) => s.do !== "setup");
   const split = leading === -1 ? exp.steps.length : leading;
   for (const step of exp.steps.slice(0, split)) {
@@ -215,6 +222,12 @@ async function failureOf(state, e) {
 
 function entryOf({ exp, size, theme }, state) {
   const totals = totalsOf(state.steps, size.viewport);
+  const loadingWalk = isLoadingWalk(exp);
+  const page = state.facts ? state.facts.page : {};
+  if (state.ttiMs !== null && page.tti_ms === undefined) {
+    page.tti_ms = state.ttiMs;
+    page.slow_tti = !loadingWalk && state.ttiMs > SLOW_TTI_MS;
+  }
   const entry = {
     name: exp.name,
     status: exp.status,
@@ -223,6 +236,8 @@ function entryOf({ exp, size, theme }, state) {
     site: exp.site || "ours",
     visitor: exp.visitor || null,
     flags: exp.flags || [],
+    ...(exp.coverage_type && { coverage_type: exp.coverage_type }),
+    ...(exp.trace && { trace: exp.trace }),
     size: size.name,
     theme,
     viewport: { width: size.viewport.width, height: size.viewport.height },
@@ -230,7 +245,7 @@ function entryOf({ exp, size, theme }, state) {
     steps: state.steps,
     expectations: state.ctx ? state.ctx.expectations : [],
     budget: budgetOf(exp.budget, totals),
-    page: state.facts ? state.facts.page : {},
+    page,
     axe: state.facts ? state.facts.axe : [],
     blocked_requests: state.page ? state.page.blockedCount() : 0,
     notes: state.ctx ? state.ctx.notes : [],
@@ -243,7 +258,7 @@ function entryOf({ exp, size, theme }, state) {
 }
 
 async function runWalk(walk) {
-  const state = { auth: walk.auth, page: null, ctx: null, facts: null, steps: [], windows: [], checkpoint: zeroCost(), occurrences: new Map(), outcomes: [], where: "open", error: null, candidates: null };
+  const state = { auth: walk.auth, page: null, ctx: null, facts: null, ttiMs: null, steps: [], windows: [], checkpoint: zeroCost(), occurrences: new Map(), outcomes: [], where: "open", error: null, candidates: null };
   try {
     await walkSteps(walk, state);
   } catch (e) {
@@ -259,4 +274,4 @@ async function runWalk(walk) {
   return entryOf(walk, state);
 }
 
-module.exports = { runWalk };
+module.exports = { runWalk, entryOf };

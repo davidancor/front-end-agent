@@ -23,6 +23,7 @@
       }
     },
     "verification": { "$ref": "#/definitions/verification" },
+    "coverage_type": { "enum": ["task_complete", "render_only", "blocked_by_product_defect"] },
     "trace": { "$ref": "#/definitions/trace" },
     "steps": {
       "type": "array",

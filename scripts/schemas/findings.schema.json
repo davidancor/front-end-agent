@@ -176,6 +176,23 @@
         "ui_hook": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "defect_tag": {
+          "enum": [
+            "missing_ui_entry",
+            "hidden_control",
+            "misrouted_action",
+            "unexplained_block",
+            "cross_surface_mismatch",
+            "slow_route_tti",
+            "tenant_hygiene_leak"
+          ]
+        },
+        "source": {
+          "enum": [
+            "loopback",
+            "live"
+          ]
         }
       }
     },

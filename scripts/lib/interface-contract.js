@@ -5,6 +5,17 @@ const { readJson } = require("./load");
 
 const TEST_ID_RE = /^[a-z][a-z0-9-]*$/;
 const TR_ID_RE = /^TR-[1-9][0-9]*$/;
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const MUTATING_STEP_KINDS = new Set(["click", "type", "select"]);
+const DEFECT_TAGS = new Set([
+  "missing_ui_entry",
+  "hidden_control",
+  "misrouted_action",
+  "unexplained_block",
+  "cross_surface_mismatch",
+  "slow_route_tti",
+  "tenant_hygiene_leak",
+]);
 const isObject = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const nonEmptyStrings = (arr) => (Array.isArray(arr) ? arr.filter((v) => typeof v === "string" && v.trim()) : []);
 
@@ -19,11 +30,25 @@ function collectUiHooks(raw, file, problems) {
     return { pages, testIds, labels };
   }
   list.forEach((entry, idx) => {
-    if (!isObject(entry) || typeof entry.page !== "string" || !entry.page.startsWith("/")) {
+    if (!isObject(entry)) {
+      problems.push(`${file}: ui_hooks[${idx}] must be an object with page or route_path starting with "/"`);
+      return;
+    }
+    const page = typeof entry.page === "string"
+      ? entry.page
+      : (typeof entry.route_path === "string" ? entry.route_path : null);
+    if (!page || !page.startsWith("/")) {
       problems.push(`${file}: ui_hooks[${idx}].page must be a pathname starting with "/"`);
       return;
     }
-    pages.push(entry.page);
+    pages.push(page);
+    if (typeof entry.test_id === "string") {
+      if (!TEST_ID_RE.test(entry.test_id)) {
+        problems.push(`${file}: ui_hooks[${idx}].test_id "${entry.test_id}" must match ${TEST_ID_RE}`);
+      } else {
+        testIds.add(entry.test_id);
+      }
+    }
     if (isObject(entry.test_ids)) {
       for (const [k, token] of Object.entries(entry.test_ids)) {
         if (typeof token !== "string" || !TEST_ID_RE.test(token)) {
@@ -32,12 +57,22 @@ function collectUiHooks(raw, file, problems) {
           testIds.add(token);
         }
       }
+    } else if (Array.isArray(entry.test_ids)) {
+      entry.test_ids.forEach((token, j) => {
+        if (typeof token !== "string" || !TEST_ID_RE.test(token)) {
+          problems.push(`${file}: ui_hooks[${idx}].test_ids[${j}] "${token}" must match ${TEST_ID_RE}`);
+        } else {
+          testIds.add(token);
+        }
+      });
     }
     if (isObject(entry.required_labels)) {
       for (const value of Object.values(entry.required_labels)) {
         if (typeof value === "string" && value.trim()) labels.add(value.trim());
       }
     }
+    if (typeof entry.label === "string" && entry.label.trim()) labels.add(entry.label.trim());
+    if (typeof entry.required_label === "string" && entry.required_label.trim()) labels.add(entry.required_label.trim());
   });
   return { pages, testIds, labels };
 }
@@ -63,18 +98,41 @@ function readInterfaceContract(file) {
   }
 
   const operationIds = new Set();
+  const writeOperationIds = new Set();
   if (Array.isArray(data.routes)) {
     data.routes.forEach((route, i) => {
-      if (!isObject(route) || typeof route.operation_id !== "string" || !route.operation_id.trim()) {
+      if (!isObject(route)) {
         problems.push(`${file}: routes[${i}].operation_id is required`);
-      } else {
-        operationIds.add(route.operation_id.trim());
+        return;
+      }
+      const opId = typeof route.operation_id === "string" && route.operation_id.trim()
+        ? route.operation_id.trim()
+        : (isV2 && typeof route.contract_id === "string" && route.contract_id.trim() ? route.contract_id.trim() : null);
+      if (!opId) {
+        problems.push(`${file}: routes[${i}].${isV2 ? "contract_id" : "operation_id"} is required`);
+        return;
+      }
+      operationIds.add(opId);
+      if (typeof route.method === "string" && WRITE_METHODS.has(route.method.trim().toUpperCase())) {
+        writeOperationIds.add(opId);
       }
     });
   }
-  if (isObject(data.grants_and_standins)) {
-    for (const op of nonEmptyStrings(data.grants_and_standins.consumed_operations)) {
-      operationIds.add(op.trim());
+  if (isObject(data.grants_and_standins) && Array.isArray(data.grants_and_standins.consumed_operations)) {
+    for (const entry of data.grants_and_standins.consumed_operations) {
+      if (typeof entry === "string" && entry.trim()) {
+        operationIds.add(entry.trim());
+      } else if (isObject(entry)) {
+        const id = typeof entry.contract_id === "string" && entry.contract_id.trim()
+          ? entry.contract_id.trim()
+          : (typeof entry.operation_id === "string" && entry.operation_id.trim() ? entry.operation_id.trim() : null);
+        if (id) {
+          operationIds.add(id);
+          if (typeof entry.method === "string" && WRITE_METHODS.has(entry.method.trim().toUpperCase())) {
+            writeOperationIds.add(id);
+          }
+        }
+      }
     }
   }
 
@@ -87,6 +145,7 @@ function readInterfaceContract(file) {
           version: isV2 ? "2" : "1",
           story_ids: storyIds,
           operation_ids: operationIds,
+          write_operation_ids: writeOperationIds,
           ui_test_ids: hooks.testIds,
           required_labels: hooks.labels,
           pages: hooks.pages,
@@ -133,10 +192,11 @@ function readVerificationPack(file) {
   };
 }
 
-function traceProblems({ findings = [], contractFiles = [], packFile = null }) {
+function loadTraceSources(contractFiles = [], packFile = null) {
   const problems = [];
   const allStories = new Set();
   const allOps = new Set();
+  const writeOps = new Set();
   const allHooks = new Set();
   const allTrs = new Set();
   const allUcs = new Set();
@@ -149,6 +209,7 @@ function traceProblems({ findings = [], contractFiles = [], packFile = null }) {
     loadedContracts += 1;
     contract.story_ids.forEach((s) => allStories.add(s));
     contract.operation_ids.forEach((o) => allOps.add(o));
+    contract.write_operation_ids.forEach((o) => writeOps.add(o));
     contract.ui_test_ids.forEach((t) => allHooks.add(t));
   }
 
@@ -163,6 +224,12 @@ function traceProblems({ findings = [], contractFiles = [], packFile = null }) {
       pack.story_ids.forEach((s) => allStories.add(s));
     }
   }
+
+  return { problems, loadedContracts, loadedPack, allStories, allOps, writeOps, allHooks, allTrs, allUcs };
+}
+
+function traceProblems({ findings = [], contractFiles = [], packFile = null }) {
+  const { problems, loadedContracts, loadedPack, allStories, allOps, allHooks, allTrs, allUcs } = loadTraceSources(contractFiles, packFile);
 
   for (const f of findings) {
     if (!isObject(f)) continue;
@@ -192,4 +259,135 @@ function traceProblems({ findings = [], contractFiles = [], packFile = null }) {
   return problems;
 }
 
-module.exports = { readInterfaceContract, readVerificationPack, traceProblems };
+function hasMatchingBlockedDefectFinding(walk, findings = []) {
+  if (!Array.isArray(findings) || !findings.length) return false;
+  const walkUcs = nonEmptyStrings(walk?.trace?.use_case_ids);
+  const walkTrs = nonEmptyStrings(walk?.trace?.tr_ids);
+  const walkOps = nonEmptyStrings(walk?.trace?.operation_ids);
+  return findings.some((f) => {
+    if (!isObject(f)) return false;
+    if (!Number.isInteger(f.severity) || f.severity < 3) return false;
+    if (typeof f.defect_tag !== "string" || !DEFECT_TAGS.has(f.defect_tag)) return false;
+    const fUcs = new Set(nonEmptyStrings(f.use_case_ids));
+    const fTrs = new Set(nonEmptyStrings(f.tr_ids));
+    if (walkUcs.length > 0 || walkTrs.length > 0) {
+      const ucOverlap = walkUcs.some((id) => fUcs.has(id));
+      const trOverlap = walkTrs.some((id) => fTrs.has(id));
+      if (!ucOverlap && !trOverlap) return false;
+      if (walkUcs.length > 0 && fUcs.size > 0 && !ucOverlap) return false;
+      if (walkTrs.length > 0 && fTrs.size > 0 && !trOverlap) return false;
+      return true;
+    }
+    if (walkOps.length > 0 && typeof f.operation_id === "string") {
+      return walkOps.includes(f.operation_id);
+    }
+    return true;
+  });
+}
+
+function expectStatesFor(step, expStatesByStep) {
+  const states = [];
+  if (isObject(step.expectation) && typeof step.expectation.state === "string") {
+    states.push(step.expectation.state);
+  }
+  if (typeof step.id === "string" && expStatesByStep.has(step.id)) {
+    for (const st of expStatesByStep.get(step.id)) states.push(st);
+  }
+  return states;
+}
+
+function walkTraceProblems({ ledger, findings = [], contractFiles = [], packFile = null, skipContractProblems = false }) {
+  const { problems: sourceProblems, writeOps } = loadTraceSources(contractFiles, packFile);
+  const problems = skipContractProblems ? [] : [...sourceProblems];
+  const walks = Array.isArray(ledger?.experiences) ? ledger.experiences : [];
+
+  for (const entry of walks) {
+    if (!isObject(entry)) continue;
+    const name = typeof entry.name === "string" && entry.name ? entry.name : "unnamed";
+    const variant = entry.size && entry.theme ? ` (${entry.size}/${entry.theme})` : "";
+    const label = `walk ${name}${variant}`;
+    const walkOps = nonEmptyStrings(entry.trace?.operation_ids);
+    const claimedWriteOps = walkOps.filter((op) => writeOps.has(op));
+    const coverageType = entry.coverage_type;
+
+    if (coverageType === "render_only") {
+      if (claimedWriteOps.length > 0) {
+        problems.push(`${label}: render_only walk cannot claim write operation(s) ${claimedWriteOps.join(", ")}`);
+      }
+      continue;
+    }
+
+    if (coverageType === "blocked_by_product_defect") {
+      if (!hasMatchingBlockedDefectFinding(entry, findings)) {
+        problems.push(`${label}: blocked_by_product_defect walk requires a severity 3 or 4 finding with a valid defect_tag linked to its use_case_ids or tr_ids`);
+      }
+      continue;
+    }
+
+    const isPopulated = entry.trace?.state === "populated" || name.endsWith("-populated");
+    const isTaskComplete = coverageType === "task_complete";
+    const needsWriteProof = claimedWriteOps.length > 0 && (isPopulated || isTaskComplete);
+    if (!needsWriteProof && !isTaskComplete) continue;
+
+    const activeSteps = (Array.isArray(entry.steps) ? entry.steps : []).filter((s) => isObject(s) && !s.skipped && s.do !== "setup");
+    const firstMutIdx = activeSteps.findIndex((s) => MUTATING_STEP_KINDS.has(s.do));
+    const kindLabel = needsWriteProof ? `write walk (${claimedWriteOps.join(", ")})` : "task_complete walk";
+
+    if (firstMutIdx === -1) {
+      problems.push(`${label}: ${kindLabel} must execute at least one mutating step (click, type, or select)`);
+      continue;
+    }
+
+    const expStatesByStep = new Map();
+    for (const ex of Array.isArray(entry.expectations) ? entry.expectations : []) {
+      if (!isObject(ex) || typeof ex.step !== "string") continue;
+      const list = expStatesByStep.get(ex.step) || [];
+      list.push(ex.state);
+      expStatesByStep.set(ex.step, list);
+    }
+
+    const reloadIdx = activeSteps.findIndex((s, idx) => idx > firstMutIdx && s.do === "reload");
+    if (needsWriteProof) {
+      if (reloadIdx === -1) {
+        problems.push(`${label}: ${kindLabel} requires a reload step after its mutating action`);
+        continue;
+      }
+      const postReloadExpects = activeSteps.slice(reloadIdx + 1).filter((s) => s.do === "expect");
+      if (!postReloadExpects.length) {
+        problems.push(`${label}: ${kindLabel} requires an expect step after reload`);
+        continue;
+      }
+    } else {
+      const anchorIdx = reloadIdx !== -1 ? reloadIdx : firstMutIdx;
+      const postExpects = activeSteps.slice(anchorIdx + 1).filter((s) => s.do === "expect");
+      if (!postExpects.length) {
+        problems.push(`${label}: ${kindLabel} requires a post-action expect step`);
+        continue;
+      }
+    }
+
+    const postActionExpects = activeSteps.slice(firstMutIdx + 1).filter((s) => s.do === "expect");
+    for (const step of postActionExpects) {
+      const states = expectStatesFor(step, expStatesByStep);
+      if (!states.length) {
+        problems.push(`${label}: post-action expect step "${step.id || "?"}" has no recorded passing outcome`);
+      } else if (states.some((st) => st !== "pass")) {
+        const bad = states.find((st) => st !== "pass");
+        problems.push(`${label}: post-action expect step "${step.id || "?"}" did not pass (state: ${bad})`);
+      }
+    }
+  }
+
+  return problems;
+}
+
+module.exports = {
+  DEFECT_TAGS,
+  WRITE_METHODS,
+  MUTATING_STEP_KINDS,
+  readInterfaceContract,
+  readVerificationPack,
+  traceProblems,
+  walkTraceProblems,
+  hasMatchingBlockedDefectFinding,
+};

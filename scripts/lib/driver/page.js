@@ -8,6 +8,7 @@ const F = require("../page-facts");
 
 const PAINT_POLL_MS = 20;
 const PAINT_CAP_MS = 3000;
+const AUTH_EVIDENCE_CAP_MS = 10000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // A skeleton paints before it has text, so first paint with no contentful paint is paint-only.
@@ -53,13 +54,17 @@ async function shootOnceAllowed(shoot, t0) {
 async function shootAtFirstPaint(page, loading, shoot) {
   const t0 = Date.now();
   let done = false;
-  loading.then(() => { done = true; }, () => { done = true; });
+  let loadEndedAt = 0;
+  loading.then(() => { done = true; loadEndedAt = Date.now(); }, () => { done = true; loadEndedAt = Date.now(); });
   const read = () => page.evaluate(F.paintProbe).catch(() => null);
   while (!done && Date.now() - t0 < PAINT_CAP_MS && paintState(await read()) === "blank") await sleep(PAINT_POLL_MS);
   if (done) await loading;
+  const shotStart = Date.now();
   await shootOnceAllowed(shoot, t0);
+  const shotEnd = Date.now();
   const at = await read();
-  return { shot_ms: Date.now() - t0, state: paintState(at), url: at ? at.url : null };
+  const capture_after_load_ms = loadEndedAt ? Math.max(0, shotEnd - Math.max(shotStart, loadEndedAt)) : 0;
+  return { shot_ms: Date.now() - t0, state: paintState(at), url: at ? at.url : null, capture_after_load_ms };
 }
 
 function wrapPage(page, events, hooks) {
@@ -112,12 +117,12 @@ function wrapPage(page, events, hooks) {
   const { auth, cdp } = hooks;
   const goto = (url, { timeout = 60000 } = {}) => page.goto(url, { waitUntil: auth ? "domcontentloaded" : "load", timeout });
 
-  async function assertEvidence(wait = false) {
+  async function assertEvidence(wait = false, capMs = AUTH_EVIDENCE_CAP_MS) {
     if (!auth) return;
     if (popupCount) throw new Error(AUTH_FAILURE);
     // Between two listed pages the marker is gone for a moment, so a walk that moves always waits for it.
     const patient = wait || auth.pathnames.length > 1;
-    const deadline = Date.now() + (patient ? PAINT_CAP_MS : 0);
+    const deadline = Date.now() + (patient ? capMs : 0);
     do {
       assertTarget(auth, page.url());
       const proved = await page.evaluate(({ pathnames, selector }) => {
@@ -134,18 +139,25 @@ function wrapPage(page, events, hooks) {
     throw new Error(AUTH_FAILURE);
   }
 
-  async function authenticatedNavigation(target, navigate, { paintShot } = {}) {
+  async function authenticatedNavigation(target, navigate, { idleMs = 0, paintShot = null, waitReady = true, authTimeoutMs = AUTH_EVIDENCE_CAP_MS } = {}) {
     assertTarget(auth, target);
     const started = Date.now();
     try {
       const res = await restoreForNavigation(cdp, auth, () => checkedNavigation(page, navigate));
-      // The protected marker must be present before the first screenshot. Waiting for idle can miss loading states.
-      await assertEvidence(true);
+      // The protected marker must be visible before readiness and the first screenshot.
+      // Route readiness waits when requested (skipped for -loading walks) and stops the TTI clock before screenshot capture.
+      await assertEvidence(true, authTimeoutMs);
+      if (waitReady && idleMs > 0) {
+        await idle(idleMs);
+        await assertEvidence(false);
+      }
+      const tti_ms = Math.max(0, Math.round(Date.now() - started));
       const paint = paintShot && await page.evaluate(F.paintProbe);
       if (paintShot) await screenshot(paintShot);
       return {
         status: res ? res.status() : null,
         url: page.url(),
+        tti_ms,
         ...(paint && { paint: { shot: paintShot, shot_ms: Date.now() - started, state: paintState(paint), url: paint.url } }),
       };
     } catch {
@@ -158,14 +170,18 @@ function wrapPage(page, events, hooks) {
     if (auth) return authenticatedNavigation(url, navigate, options);
     return loaded(checked ? checkedNavigation(page, navigate) : navigate(), options);
   };
-  async function loaded(loading, { idleMs = 0, paintShot = null } = {}) {
-    const paint = paintShot && await shootAtFirstPaint(page, loading, () => screenshot(paintShot)).catch(async (error) => {
+  async function loaded(loading, { idleMs = 0, paintShot = null, waitReady = true } = {}) {
+    const started = Date.now();
+    const rawPaint = paintShot && await shootAtFirstPaint(page, loading, () => screenshot(paintShot)).catch(async (error) => {
       await loading;
       throw error;
     });
     const res = await loading;
-    await idle(idleMs);
-    return { status: res ? res.status() : null, url: page.url(), ...(paint && { paint: { shot: paintShot, ...paint } }) };
+    if (waitReady && idleMs > 0) await idle(idleMs);
+    const captureExtra = rawPaint ? rawPaint.capture_after_load_ms : 0;
+    const tti_ms = Math.max(0, Math.round(Date.now() - started - captureExtra));
+    const paint = rawPaint ? { shot: paintShot, shot_ms: rawPaint.shot_ms, state: rawPaint.state, url: rawPaint.url } : null;
+    return { status: res ? res.status() : null, url: page.url(), tti_ms, ...(paint && { paint }) };
   }
   return {
     goto: (url, options) => open(url, options, true),
@@ -245,4 +261,4 @@ async function cleanData(cdp, origin) {
   await cdp.detach();
 }
 
-module.exports = { wrapPage, listenCommon, cleanData };
+module.exports = { wrapPage, listenCommon, cleanData, AUTH_EVIDENCE_CAP_MS };

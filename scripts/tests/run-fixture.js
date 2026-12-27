@@ -306,11 +306,13 @@ async function main() {
   const env = { base, work };
   let failed = 0;
   try {
-    const [pw, pp, extras, verified] = await Promise.all([
+    const [pw, pp, extras, verified, interfaceContract] = await Promise.all([
       runDriver(env, "playwright"), runDriver(env, "puppeteer"), runExtras(env),
       H.runScript("tests/verified-browser.test.js", []),
+      H.runScript("tests/interface-contract.test.js", []),
     ]);
     assert.strictEqual(verified.code, 0, verified.stdout || verified.stderr);
+    assert.strictEqual(interfaceContract.code, 0, interfaceContract.stdout || interfaceContract.stderr);
     extras.refusals = await collectRefusals();
     extras.refusedPaint = await refusedPaintError();
     extras.map = await M.buildPages({ funnelRun: extras.funnel, stageRun: extras.stage, proposedRun: pw.green, failingRun: extras.failing, work });
