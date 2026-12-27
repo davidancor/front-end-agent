@@ -35,6 +35,43 @@ function decisionCells(finding, historical) {
   return [esc(decision.change), link, `${decision.confidence}%`, decision.eligible ? "Eligible" : `<span>Pending review</span>${details}`];
 }
 
+function coverageHtml(coverage) {
+  if (!coverage) return "";
+  const taskText = coverage.totalUseCases > 0
+    ? `Task complete: ${coverage.taskCompleteUseCases} / ${coverage.totalUseCases} use cases`
+    : `Task complete: ${coverage.taskComplete} walks`;
+  const items = [
+    { text: taskText, cls: coverage.totalUseCases > 0 && coverage.taskCompleteUseCases === coverage.totalUseCases ? "cov-good" : "" },
+    { text: `Render only: ${coverage.renderOnly}`, cls: "" },
+    { text: `Blocked by product defect: ${coverage.blockedByDefect}`, cls: coverage.blockedByDefect > 0 ? "cov-warn" : "" },
+    { text: `Interactive populated: ${coverage.interactivePopulated}`, cls: "" },
+    { text: `Passive populated: ${coverage.passivePopulated}`, cls: coverage.passivePopulated > 0 ? "cov-warn" : "" },
+  ];
+  if (coverage.slowRoutes > 0) {
+    items.push({ text: `Slow routes (>3s): ${coverage.slowRoutes}`, cls: "cov-warn" });
+  }
+  const pills = items.map((i) => `<div class='cov-item${i.cls ? ` ${i.cls}` : ""}'>${esc(i.text)}</div>`).join("");
+  return `<div class='cov' role='region' aria-label='Coverage summary'>${pills}</div>`;
+}
+
+function requirementsFailuresHtml(failures, historical, showWhenEmpty) {
+  if (!failures.length && !showWhenEmpty) return "";
+  if (!failures.length) {
+    return "<h2>Requirements and task failures</h2>\n<p class='sub'>No requirements or task failures recorded in this run.</p>";
+  }
+  const headers = ["Code", "Step", "Story / Op / UC / TR", "Defect tag", "Source", "Problem", ...DECISION_HEADERS];
+  const rows = failures.map((f) => [
+    esc(f.code),
+    esc(f.stageLabel),
+    esc(f.traceLabel || ""),
+    f.defectTag ? `<span class='bad'>${esc(f.defectTag)}</span>` : "",
+    esc(f.source || "loopback"),
+    esc(f.problem),
+    ...decisionCells(f, historical),
+  ]);
+  return `<h2>Requirements and task failures</h2>\n${table(headers, rows)}`;
+}
+
 function topFindingsHtml(findings, historical) {
   const hasTrace = findings.some((f) => f.traceLabel);
   const headers = hasTrace
@@ -164,6 +201,8 @@ function renderPage({ model, windows, title, customer, headline, withFindings })
     `<h1>${esc(title)}</h1>`,
     contextHtml(model),
     headlineHtml(headline),
+    coverageHtml(model.coverage),
+    withFindings ? requirementsFailuresHtml(model.requirementsFailures || [], model.historical, Boolean(model.app && model.coverage)) : "",
     withFindings ? topFindingsHtml(model.findings, model.historical) : "",
     squintHtml(model.squint),
     cognitiveHtml(model.cognitive, withFindings),

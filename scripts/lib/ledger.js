@@ -13,6 +13,7 @@ const COSTS = {
 };
 
 const TAP_MIN_PX = { phone: 44, desktop: 24 };
+const SLOW_TTI_MS = 3000;
 const TEXT_INPUT_TYPES = ["text", "email", "tel"];
 
 const FLAGS = {
@@ -139,4 +140,4 @@ function writeLedger(runDir, ledger) {
   fs.writeFileSync(path.join(runDir, "ledger.json"), JSON.stringify(ledger, null, 2) + "\n");
 }
 
-module.exports = { COSTS, TAP_MIN_PX, VERDICTS, WALK_FLAGS, effectOf, verdictOf, flagsFor, judge, totalsOf, budgetOf, buildLedger, writeLedger };
+module.exports = { COSTS, TAP_MIN_PX, SLOW_TTI_MS, VERDICTS, WALK_FLAGS, effectOf, verdictOf, flagsFor, judge, totalsOf, budgetOf, buildLedger, writeLedger };

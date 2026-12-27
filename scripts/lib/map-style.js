@@ -22,4 +22,8 @@ td ul{margin:0;padding-left:18px}
 a{color:#7fb3ff}a:visited{color:#c4adff}
 details{margin-top:10px}summary{cursor:pointer;color:#7fb3ff}
 .walk{margin-top:18px;border:1px solid #333a47;padding:14px 16px}
+.cov{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.cov-item{border:1px solid #333a47;background:#191c23;padding:6px 10px;font-size:14.5px}
+.cov-good{border-color:#3a6b4c;color:#9be3b0}
+.cov-warn{border-color:#8a4b43;background:#271a1c;color:#ffb4a8}
 `;
