@@ -52,8 +52,12 @@ function sameLabel(layouts, edges, buttons) {
   return [...clashes.values()];
 }
 
-function stageChecks(funnels, routes, pages) {
-  const stages = funnels.flatMap((f) => f.stages.map((s) => ({ id: `${f.name}/${s.id}`, paths: s.paths.filter((p) => p !== ANY), walks: s.experiences.length })));
+function stageChecks(funnels, routes, pages, existingExperiences = null) {
+  const stages = funnels.flatMap((f) => f.stages.map((s) => ({
+    id: `${f.name}/${s.id}`,
+    paths: s.paths.filter((p) => p !== ANY),
+    hasWalks: s.experiences.length > 0 && (!existingExperiences || s.experiences.every((stem) => existingExperiences.has(stem))),
+  })));
   const missing = [];
   const byRoute = new Map();
   for (const stage of stages) for (const p of stage.paths) {
@@ -65,14 +69,14 @@ function stageChecks(funnels, routes, pages) {
     byRoute,
     checks: {
       page_without_stage: pages.filter((p) => !p.redirects_to && !byRoute.has(p.route)).map((p) => p.route),
-      stage_without_walk: stages.filter((s) => !s.walks).map((s) => s.id),
+      stage_without_walk: stages.filter((s) => !s.hasWalks).map((s) => s.id),
       stage_path_missing: missing,
     },
   };
 }
 
 // source: what readSource returns. funnels: the saved funnel files, or null when none were given.
-function buildRouteMap(source, funnels = null) {
+function buildRouteMap(source, funnels = null, existingExperiences = null) {
   const { pages, layouts, handlers, configured, buttons, hasPublicFile } = source;
   const routes = pages.map((p) => p.route);
   const edges = [];
@@ -88,7 +92,7 @@ function buildRouteMap(source, funnels = null) {
   const reached = new Set(edges.flatMap((e) => e.routes.filter((r) => e.from.some((f) => f !== r))));
   const listed = (keep) => once(edges.filter(keep), (e) => `${e.file}:${e.line} ${bare(e.target)}`).map(brief);
   const shown = edges.filter((e) => e.via === "link" || e.via === "data");
-  const stage = funnels && stageChecks(funnels, routes, pages);
+  const stage = funnels && stageChecks(funnels, routes, pages, existingExperiences);
   return {
     gate: source.gate,
     pages: pages.map((p) => ({ ...p, linked_from: [...new Set(edges.filter((e) => e.routes.includes(p.route)).flatMap((e) => e.from).filter((f) => f !== p.route))], ...(stage && { stages: stage.byRoute.get(p.route) || [] }) })),
