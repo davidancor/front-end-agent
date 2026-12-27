@@ -18,7 +18,7 @@ One review of one funnel. The data says where it hurts. The walk shows why, one 
 
 ## Signed-in apps
 
-For `surface: "app"`, use the [app evidence gate](references/app-evidence.md) in place of steps 1 through 5.
+For `surface: "app"`, use the [app evidence gate](../product-ux/references/app-evidence.md) in place of steps 1 through 5.
 Continue at step 6 with the verified app windows. Use the same visitor pass, six lenses, ranking, board, and handoff.
 Apply the built-in layout lens to every app window. Use the project's design guide for its tokens and interaction states.
 

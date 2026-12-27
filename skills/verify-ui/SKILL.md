@@ -53,7 +53,7 @@ node "${FRONT_END_ROOT}/scripts/shot.js" "<url>" "<repo>/.verify/front-end/<YYYY
 
 ## Signed-in app replay
 
-For an app review, use the project guide and [app evidence gate](../improve-ui/references/app-evidence.md).
+For an app review, use the project guide and [app evidence gate](../product-ux/references/app-evidence.md).
 Use that gate and the commands below for the walk comparison and capture in steps 4 and 6.
 Replay the same task, fixture states, driver, viewport dimensions, and theme.
 Use the same origin and workspace proof before every protected screenshot.
