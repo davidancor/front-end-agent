@@ -50,7 +50,7 @@ Use a separate file for each fixture as needed. Pass the same origin as `--base`
 The expected selector must identify the intended workspace and actor. Assert the state and outcome in the walk itself.
 
 ```sh
-node "${FRONT_END_ROOT}/scripts/experience.js" "<state experience.json>" --base "<origin>" --repo "<repo>" --out "<run evidence>" --driver "<driver>" --sizes phone,desktop --themes dark --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>"
+node "${FRONT_END_ROOT}/scripts/experience.js" "<state experience.json>" --base "<origin>" --repo "<repo>" --out "<run evidence>" --driver "<driver>" --sizes phone,desktop --themes dark --app --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>"
 ```
 
 When the task moves between pages, list each one: `--expect-path "/orders,/orders/42"`. The walk may stop only on a listed page.

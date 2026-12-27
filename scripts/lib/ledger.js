@@ -106,11 +106,12 @@ function themeChanges(entries) {
 }
 
 // The count is null when no sweep ran.
-function summarize(entries, sweep) {
-  const result = { ok: true, drifted: 0, over_baseline: 0, known: 0, proposed_issues: 0, errors: 0, dead_controls: null };
+function summarize(entries, sweep = null, { strict = false } = {}) {
+  const result = { ok: true, drifted: 0, over_baseline: 0, known: 0, proposed_issues: 0, axe_violations: 0, errors: 0, dead_controls: null };
   if (sweep) result.dead_controls = sweep.controls.filter((c) => c.verdict !== VERDICTS.ok).length;
   for (const e of entries) {
     if (e.error) result.errors += 1;
+    result.axe_violations += Array.isArray(e.axe) ? e.axe.length : 0;
     const drifted = e.expectations.filter((x) => x.state === "drifted").length;
     result.known += e.expectations.filter((x) => x.state === "known").length;
     if (e.status === "approved") {
@@ -120,11 +121,11 @@ function summarize(entries, sweep) {
       result.proposed_issues += drifted + e.budget.over.length;
     }
   }
-  result.ok = result.drifted === 0 && result.over_baseline === 0 && result.errors === 0;
+  result.ok = result.drifted === 0 && result.over_baseline === 0 && result.errors === 0 && (!strict || (result.proposed_issues === 0 && result.axe_violations === 0));
   return result;
 }
 
-function buildLedger({ runId, started, base, driver, entries, sweep }) {
+function buildLedger({ runId, started, base, driver, entries, sweep, strict = false }) {
   return {
     run_id: runId,
     started,
@@ -132,7 +133,7 @@ function buildLedger({ runId, started, base, driver, entries, sweep }) {
     driver,
     experiences: entries,
     theme_changes_page: themeChanges(entries),
-    result: summarize(entries, sweep),
+    result: summarize(entries, sweep, { strict }),
   };
 }
 
@@ -140,4 +141,4 @@ function writeLedger(runDir, ledger) {
   fs.writeFileSync(path.join(runDir, "ledger.json"), JSON.stringify(ledger, null, 2) + "\n");
 }
 
-module.exports = { COSTS, TAP_MIN_PX, SLOW_TTI_MS, VERDICTS, WALK_FLAGS, effectOf, verdictOf, flagsFor, judge, totalsOf, budgetOf, buildLedger, writeLedger };
+module.exports = { COSTS, TAP_MIN_PX, SLOW_TTI_MS, VERDICTS, WALK_FLAGS, effectOf, verdictOf, flagsFor, judge, counted, totalsOf, budgetOf, summarize, buildLedger, writeLedger };

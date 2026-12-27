@@ -27,7 +27,7 @@ A page is done when a dark 2x screenshot and one DOM assertion are saved in the 
 node "${FRONT_END_ROOT}/scripts/experience.js" "<verify skill>/experiences" --base "<url>" --repo "<repo>" --out "<repo>/.verify/front-end"
 ```
 
-Exit 1 means an approved expectation drifted or a total went over its baseline. The page is not done. Fix the page, or ask the user for a ruling when the expectation is what changed. A repo with no saved experiences skips this step and says so.
+Add `--app` for signed-in tasks. Exit 1 means an approved expectation drifted, a total went over its baseline, or in `--app` strict mode a proposed issue or axe violation was recorded. The page is not done. Fix the page, or ask the user for a ruling when the expectation is what changed. A repo with no saved experiences skips this step and says so.
 
    Then compare the windows with the review run the fix came from:
 
@@ -59,6 +59,7 @@ Replay the same task, fixture states, driver, viewport dimensions, and theme.
 Use the same origin and workspace proof before every protected screenshot.
 
 ```sh
+node "${FRONT_END_ROOT}/scripts/experience.js" "<state experience.json>" --base "<origin>" --repo "<repo>" --out "<run evidence>" --driver "<driver>" --sizes phone,desktop --themes dark --app --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>"
 node "${FRONT_END_ROOT}/scripts/shot.js" "<url>" "<out.png>" --width 375 --storage-state "<file>" --expect-selector "<css>" --expect-path "<pathname>" --selector "<assertion selector>" --regex "<expected text>"
 node "${FRONT_END_ROOT}/scripts/window-diff.js" "<before>" "<after>" --app --expected "<experiences directory>"
 ```
