@@ -361,6 +361,37 @@ function verifyHandoffChecker() {
     fs.writeFileSync(file, "{");
     assert.strictEqual(run("check-handoff.js", file).code, 2, "broken JSON exits 2");
     assert.strictEqual(run("check-handoff.js").code, 2, "no argument exits 2");
+    const badFlag = run("check-handoff.js", file, "--bogus");
+    assert.strictEqual(badFlag.code, 2, "unknown flag exits 2");
+    assert.ok(badFlag.problems[0].startsWith("usage:") && badFlag.problems.some((p) => p.includes("--bogus")), `unknown flag includes usage and parseArgs message: ${badFlag.problems}`);
+  });
+}
+
+function verifyHandoffWalkGates() {
+  withWork((work) => {
+    const { dir, file } = makeRun(work);
+    const funnelFile = path.join(dir, "app-funnel.json");
+    fs.writeFileSync(funnelFile, JSON.stringify({
+      schema_version: 1,
+      name: "app-flow",
+      goal: "Complete an app task",
+      surface: "app",
+      stages: [{ id: "enter", paths: ["/app"], experiences: ["task-populated"] }],
+    }));
+    const handoff = { ...readJson(file), funnel: "app-flow", funnel_file: funnelFile };
+    fs.writeFileSync(file, JSON.stringify(handoff));
+    fs.writeFileSync(path.join(dir, "ledger.json"), JSON.stringify({ run_id: "r1", experiences: [] }));
+    const missingWalk = run("check-handoff.js", file, "--app");
+    assert.strictEqual(missingWalk.code, 2, "empty experiences on an app stage exits 2");
+    assert.ok(missingWalk.problems.some((p) => p.includes('stage experience "task-populated" is missing')), `got: ${missingWalk.problems}`);
+
+    fs.writeFileSync(path.join(dir, "ledger.json"), JSON.stringify({
+      run_id: "r1",
+      experiences: [{ name: "task-populated", status: "approved", size: "desktop", theme: "dark", steps: [{ id: "s1", do: "shot" }], expectations: [], budget: { baseline: {}, over: [] }, axe: [] }],
+    }));
+    const passiveWalk = run("check-handoff.js", file, "--app");
+    assert.strictEqual(passiveWalk.code, 2, "passive -populated walk exits 2");
+    assert.ok(passiveWalk.problems.some((p) => p.includes("executed zero click, type, or select actions")), `got: ${passiveWalk.problems}`);
   });
 }
 
@@ -385,6 +416,7 @@ const checks = [
   ["handoff: a run path that leaves run_dir, an absolute run path, or a missing file is refused", verifyHandoffPaths],
   ["handoff: a stage_data or findings file that fails its own check fails the handoff", verifyHandoffContent],
   ["check-handoff.js prints one JSON line and exits 0 on valid, 2 on invalid, broken, or no argument", verifyHandoffChecker],
+  ["check-handoff.js enforces app stage walk presence and non-passive -populated actions", verifyHandoffWalkGates],
 ];
 
 module.exports = { checks };

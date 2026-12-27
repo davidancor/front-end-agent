@@ -4,7 +4,7 @@ const path = require("path");
 const skills = require("./lib/checks/skills");
 const runtime = require("./lib/checks/runtime");
 
-const CHECKS = [["fixture", runtime.fixture], ...skills, ["own-driver", runtime.ownDriver], ["no-data", runtime.noData], ["board-row", runtime.boardRow]];
+const CHECKS = [["fixture", runtime.fixture], ["unit-gates", runtime.unitGates], ...skills, ["own-driver", runtime.ownDriver], ["no-data", runtime.noData], ["board-row", runtime.boardRow]];
 
 async function main() {
   const ctx = { cleanups: [] };

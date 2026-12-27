@@ -4,8 +4,9 @@
 const fs = require("fs");
 const path = require("path");
 const { isDeepStrictEqual } = require("node:util");
-const { schemaProblems, readJson } = require("./load");
-const { traceProblems, walkTraceProblems, hasMatchingBlockedDefectFinding } = require("./interface-contract");
+const { schemaProblems, readJson, loadExperiencesCatalog } = require("./load");
+const { loadContractIndex, traceProblems } = require("./interface-contract");
+const { walkExerciseProblems, hasMatchingBlockedDefectFinding } = require("./ledger");
 
 // A count under SMALL_SAMPLE gets the note SMALL_SAMPLE_NOTE. A schema cannot import a number, so no schema holds it.
 const SMALL_SAMPLE = 30;
@@ -460,6 +461,20 @@ function pickedProblems(handoff, list) {
   return handoff.picked.filter((code) => !codes.has(code)).map((code) => `picked ${code} is not the code of a finding in ${handoff.findings}`);
 }
 
+const isRivalLedger = (rel) => typeof rel === "string" && /^rivals[/\\]/.test(rel.replace(/^\.\//, ""));
+
+function resolveDeclaredPath(raw, baseDirs) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const p = raw.trim();
+  if (path.isAbsolute(p)) return isFile(p) ? p : null;
+  for (const base of baseDirs) {
+    if (!base) continue;
+    const candidate = path.resolve(base, p);
+    if (isFile(candidate)) return candidate;
+  }
+  return null;
+}
+
 // The stage data and the findings are read as the cro plugin reads them, so a file that fails its schema fails the handoff.
 function contentProblems(handoff, runDir, options) {
   const problems = [];
@@ -470,14 +485,110 @@ function contentProblems(handoff, runDir, options) {
   problems.push(...prefixed("findings", invalidFindings));
   const list = findings && findingsOf(findings.data);
   problems.push(...pickedProblems(handoff, list));
+
+  let stageObj = null;
+  let stageWalkStems = [];
+  let stageSurface = null;
+  let catalog = null;
+  let funnelDir = null;
+  if (typeof handoff.funnel_file === "string" && path.isAbsolute(handoff.funnel_file) && isFile(handoff.funnel_file)) {
+    funnelDir = path.dirname(handoff.funnel_file);
+    const funnelRead = readJson(handoff.funnel_file);
+    if (!funnelRead.problems && isObject(funnelRead.data)) {
+      stageSurface = typeof funnelRead.data.surface === "string" ? funnelRead.data.surface : null;
+      if (Array.isArray(funnelRead.data.stages)) {
+        stageObj = funnelRead.data.stages.find((s) => isObject(s) && s.id === handoff.stage) || null;
+        if (Array.isArray(stageObj?.experiences)) stageWalkStems = stageObj.experiences;
+      }
+    }
+    catalog = loadExperiencesCatalog(handoff.funnel_file);
+  }
+
+  const ourLedgers = [];
+  const ledgerCache = new Map();
+  for (const rel of Array.isArray(handoff.ledgers) ? handoff.ledgers : []) {
+    if (typeof rel !== "string" || isRivalLedger(rel) || !inside(runDir, rel)) continue;
+    const full = path.resolve(runDir, rel);
+    if (!isFile(full)) continue;
+    const read = readJson(full);
+    ledgerCache.set(rel, read);
+    if (read.problems) problems.push(...prefixed(rel, read.problems));
+    else if (isObject(read.data)) ourLedgers.push(read.data);
+  }
+
+  const handoffContracts = Array.isArray(handoff.interface_contracts) ? [...handoff.interface_contracts] : [];
+  const handoffPack = typeof handoff.verification_pack === "string" ? handoff.verification_pack : null;
+  const declaredContracts = [];
+  const declaredPacks = [];
+  const collectDeclared = (obj) => {
+    if (!isObject(obj)) return;
+    if (typeof obj.interface_contract === "string" && obj.interface_contract.trim()) declaredContracts.push(obj.interface_contract.trim());
+    if (typeof obj.contract_file === "string" && obj.contract_file.trim()) declaredContracts.push(obj.contract_file.trim());
+    if (typeof obj.verification_pack === "string" && obj.verification_pack.trim()) declaredPacks.push(obj.verification_pack.trim());
+  };
+  collectDeclared(stageObj);
+  for (const stem of stageWalkStems) {
+    collectDeclared(catalog?.byStem?.get(stem)?.experience?.trace);
+  }
+  for (const ledger of ourLedgers) {
+    for (const entry of Array.isArray(ledger.experiences) ? ledger.experiences : []) {
+      if (!isObject(entry) || (entry.site && entry.site !== "ours")) continue;
+      collectDeclared(entry.trace);
+      const diskRec = (typeof entry.name === "string" && (catalog?.byName?.get(entry.name) || catalog?.byStem?.get(entry.name))) || null;
+      collectDeclared(diskRec?.experience?.trace);
+    }
+  }
+
+  const baseDirs = [runDir, funnelDir, funnelDir ? path.resolve(funnelDir, "..") : null, funnelDir ? path.resolve(funnelDir, "../..") : null].filter(Boolean);
+  const contractFiles = [...handoffContracts];
+  let packFile = handoffPack;
+  const seenContracts = new Set(contractFiles.map((f) => path.resolve(f)));
+  for (const raw of declaredContracts) {
+    const resolved = resolveDeclaredPath(raw, baseDirs);
+    if (resolved) {
+      const key = path.resolve(resolved);
+      if (!seenContracts.has(key)) {
+        seenContracts.add(key);
+        contractFiles.push(resolved);
+      }
+    } else if (handoffContracts.length === 0) {
+      const key = path.resolve(raw);
+      if (!seenContracts.has(key)) {
+        seenContracts.add(key);
+        contractFiles.push(raw);
+      }
+    }
+  }
+  for (const raw of declaredPacks) {
+    const resolved = resolveDeclaredPath(raw, baseDirs);
+    if (resolved) {
+      if (!packFile) packFile = resolved;
+    } else if (!packFile) {
+      packFile = raw;
+    }
+  }
+
+  const contractIndex = (contractFiles.length || packFile) ? loadContractIndex(contractFiles, packFile) : null;
+  if (contractIndex?.problems?.length) problems.push(...contractIndex.problems);
+
+  problems.push(...walkExerciseProblems({
+    ledgers: ourLedgers,
+    catalog,
+    stageWalkStems,
+    stageSurface,
+    app: Boolean(options?.app),
+    findings: list || [],
+    contractIndex,
+  }));
+
   if (list && !invalidFindings.length) {
     const review = readDecisionReview(runDir, list);
     problems.push(...review.problems);
     const first = Array.isArray(handoff.ledgers) ? handoff.ledgers[0] : null;
     if (first !== "ledger.json" && written(first) && evidenceLink(runDir, first)) {
-      const named = readJson(path.resolve(runDir, first));
-      if (named.problems) problems.push(...named.problems);
-      if (!isHistoricalReview(runDir, named.data)) problems.push("The current review must name ledger.json as its first ledger.");
+      const named = ledgerCache.get(first) || readJson(path.resolve(runDir, first));
+      if (named.problems && !ledgerCache.has(first)) problems.push(...named.problems);
+      if (!named.problems && !isHistoricalReview(runDir, named.data)) problems.push("The current review must name ledger.json as its first ledger.");
     }
     if (!review.historical && !evidenceLink(runDir, "ledger.json")) problems.push("ledger.json must be in the run folder.");
     if (!review.historical && first !== "ledger.json") problems.push("The current review must name ledger.json as its first ledger.");
@@ -487,28 +598,8 @@ function contentProblems(handoff, runDir, options) {
       if (review.historical) problems.push(`picked ${code}: Historical evidence cannot authorize changes`);
       else if (!proposal?.eligible) problems.push(`picked ${code}: Pending review${proposal?.problems.length ? ` (${proposal.problems.join("; ")})` : ""}`);
     }
-    const contractFiles = Array.isArray(handoff.interface_contracts) ? handoff.interface_contracts : [];
-    const packFile = typeof handoff.verification_pack === "string" ? handoff.verification_pack : null;
-    if (contractFiles.length || packFile) {
-      problems.push(...traceProblems({ findings: list, contractFiles, packFile }));
-    }
-    if (options?.app) {
-      const ledgerRel = written(first) ? first : "ledger.json";
-      if (inside(runDir, ledgerRel) && isFile(path.resolve(runDir, ledgerRel))) {
-        const ledgerRead = readJson(path.resolve(runDir, ledgerRel));
-        const ledgerData = !ledgerRead.problems && isObject(ledgerRead.data) ? ledgerRead.data : null;
-        const walks = Array.isArray(ledgerData?.experiences) ? ledgerData.experiences : [];
-        const hasWalkTrace = walks.some((w) => isObject(w) && (w.coverage_type || (Array.isArray(w.trace?.operation_ids) && w.trace.operation_ids.length > 0)));
-        if (ledgerData && (contractFiles.length || packFile || hasWalkTrace)) {
-          problems.push(...walkTraceProblems({
-            ledger: ledgerData,
-            findings: list,
-            contractFiles,
-            packFile,
-            skipContractProblems: Boolean(contractFiles.length || packFile),
-          }));
-        }
-      }
+    if (contractIndex) {
+      problems.push(...traceProblems({ findings: list, contractIndex }));
     }
   }
   return { problems, count: list ? list.length : 0 };

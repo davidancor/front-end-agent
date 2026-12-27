@@ -78,51 +78,99 @@ rejects(publicData, { app: true }, /source/);
 const evidenceDir = path.resolve(__dirname, "../../.verify");
 fs.mkdirSync(evidenceDir, { recursive: true });
 const runDir = fs.mkdtempSync(path.join(evidenceDir, `FE2-handoff-${new Date().toISOString().replace(/[:.]/g, "-")}-`));
-const write = (name, data) => {
-  const file = path.join(runDir, name);
-  fs.writeFileSync(file, JSON.stringify(data));
-  return file;
-};
-const findings = write("findings.json", [{
-  code: "F1", body: "hands", method: "heuristic-evaluation", bucket: "ux problem", severity: 2,
-  problem: "Decision action is below the fold.", fix: "Move the action beside the review summary.",
-  evidence: [{ kind: "measured", what: "Synthetic review ledger: one scroll to the action." }],
-}]);
-const handoff = write("handoff.json", {
-  schema_version: 1, brand: "synthetic", brand_pack: write("brand.json", {}),
-  funnel: "review", funnel_file: write("funnel.json", funnels[0]), stage: "enter", run_dir: runDir,
-  stage_data: "stage-data.json", findings: "findings.json", windows: "windows.json",
-  ledgers: ["ledger.json"], picked: ["F1"],
-});
-write("ledger.json", ledger);
-write("windows.json", {});
-const cohortFile = write(raw, [proof]);
-const handoffCli = path.resolve(__dirname, "../check-handoff.js");
-const valid = { ok: true, count: 1, problems: [] };
+try {
+  const write = (name, data) => {
+    const file = path.join(runDir, name);
+    fs.writeFileSync(file, JSON.stringify(data));
+    return file;
+  };
+  const reviewId = "9e83a7ee-5855-4470-8df2-449e7383b573";
+  fs.writeFileSync(path.join(runDir, "observation.txt"), "Decision action sits below the fold on desktop.\n");
+  const currentLedger = {
+    review_id: reviewId,
+    run_id: "synthetic",
+    started: "2026-12-20",
+    experiences: [{
+      name: "review-enter",
+      status: "approved",
+      size: "desktop",
+      theme: "dark",
+      coverage_type: "render_only",
+      steps: [{ id: "s1", do: "shot" }],
+      expectations: [],
+      budget: { baseline: {}, over: [] },
+      axe: [],
+      windows: [{
+        visit_id: "@arrival",
+        n: 1,
+        text: "Decide",
+        shot: "observation.txt",
+        inventory: { items: [{ id: "1.1.btn1", kind: "button", name: "Decide", text: "Decide" }], incomplete: [] },
+        cost: { clicks: 0, keys: 0, scroll_px: 0 },
+      }],
+    }],
+  };
+  const state = { name: "review-enter", size: "desktop", theme: "dark", visit_id: "@arrival" };
+  const change = "Move the action beside the review summary.";
+  const decision = {
+    action: "emphasize",
+    code: "F1",
+    state,
+    targets: [{ id: "1.1.btn1" }],
+    reason: "Decision action sits below the fold.",
+    change,
+    confidence: 95,
+    evidence: {
+      file: "observation.txt",
+      observation: "Captured decision button below the fold.",
+      scope: { action: "emphasize", state, targets: [{ id: "1.1.btn1" }], change },
+      checks: { safeguards: "Preserves keyboard access.", attention: "Draws primary focus above the fold." },
+    },
+  };
+  const findings = write("findings.json", [{
+    code: "F1", body: "hands", method: "heuristic-evaluation", bucket: "ux problem", severity: 2,
+    problem: "Decision action is below the fold.", fix: change,
+    evidence: [{ kind: "measured", what: "Synthetic review ledger: one scroll to the action." }],
+  }]);
+  const handoff = write("handoff.json", {
+    schema_version: 1, brand: "synthetic", brand_pack: write("brand.json", {}),
+    funnel: "review", funnel_file: write("funnel.json", funnels[0]), stage: "enter", run_dir: runDir,
+    stage_data: "stage-data.json", findings: "findings.json", windows: "windows.json",
+    ledgers: ["ledger.json"], picked: ["F1"],
+  });
+  write("ledger.json", currentLedger);
+  write("decisions.json", { review_id: reviewId, decisions: [decision] });
+  write("windows.json", {});
+  const cohortFile = write(raw, [proof]);
+  const handoffCli = path.resolve(__dirname, "../check-handoff.js");
+  const valid = { ok: true, count: 1, problems: [] };
 
-function runCli(label, cli, args, status, expected) {
-  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
-  assert.ifError(result.error);
-  console.log(`${label} (exit ${result.status})\n${result.stdout.trim()}`);
-  assert.equal(result.status, status, result.stdout || result.stderr);
-  const output = JSON.parse(result.stdout);
-  if (expected instanceof RegExp) {
-    assert.equal(output.ok, false);
-    assert.match(output.problems.join("\n"), expected);
-  } else {
-    assert.deepEqual(output, expected);
+  function runCli(label, cli, args, status, expected) {
+    const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+    assert.ifError(result.error);
+    console.log(`${label} (exit ${result.status})\n${result.stdout.trim()}`);
+    assert.equal(result.status, status, result.stdout || result.stderr);
+    const output = JSON.parse(result.stdout);
+    if (expected instanceof RegExp) {
+      assert.equal(output.ok, false);
+      assert.match(output.problems.join("\n"), expected);
+    } else {
+      assert.deepEqual(output, expected);
+    }
   }
-}
 
-write("stage-data.json", stages());
-runCli("Findings with picked F1", path.resolve(__dirname, "../check-findings.js"), [findings], 0, valid);
-runCli("Matched numeric loss", handoffCli, [handoff, "--app", "--cohort-evidence", cohortFile], 0, valid);
-runCli("Evidence flag alone", handoffCli, ["--cohort-evidence", cohortFile, handoff], 0, valid);
-runCli("Numeric loss without evidence", handoffCli, [handoff, "--app"], 2, /aggregate evidence/);
-write(raw, [{ ...proof, method: "totals-only" }]);
-runCli("Unsupported numeric evidence", handoffCli, [handoff, "--app", "--cohort-evidence", cohortFile], 2, /ordered unique subset/);
-runCli("Missing value", handoffCli, [handoff, "--cohort-evidence", "--app"], 2, /^usage:/);
-write("stage-data.json", unknown);
-runCli("Unknown loss without evidence", handoffCli, [handoff, "--app"], 0, valid);
+  write("stage-data.json", stages());
+  runCli("Findings with picked F1", path.resolve(__dirname, "../check-findings.js"), [findings], 0, valid);
+  runCli("Matched numeric loss", handoffCli, [handoff, "--app", "--cohort-evidence", cohortFile], 0, valid);
+  runCli("Evidence flag alone", handoffCli, ["--cohort-evidence", cohortFile, handoff], 0, valid);
+  runCli("Numeric loss without evidence", handoffCli, [handoff, "--app"], 2, /aggregate evidence/);
+  write(raw, [{ ...proof, method: "totals-only" }]);
+  runCli("Unsupported numeric evidence", handoffCli, [handoff, "--app", "--cohort-evidence", cohortFile], 2, /ordered unique subset/);
+  runCli("Missing value", handoffCli, [handoff, "--cohort-evidence", "--app"], 2, /^usage:/);
+  write("stage-data.json", unknown);
+  runCli("Unknown loss without evidence", handoffCli, [handoff, "--app"], 0, valid);
+} finally {
+  fs.rmSync(runDir, { recursive: true, force: true });
+}
 
 console.log("PASS matched cohort contracts, map, and handoff CLI");

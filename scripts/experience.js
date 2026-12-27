@@ -31,27 +31,11 @@ async function sweepAfterWalks({ browser, opts, url, block }) {
   }
 }
 
-function surfaceOf(input, loaded) {
-  if (loaded.surface !== undefined) return loaded.surface;
-  const target = path.resolve(input);
-  try {
-    if (fs.statSync(target).isFile()) {
-      const data = JSON.parse(fs.readFileSync(target, "utf8"));
-      if (Array.isArray(data.stages)) return data.surface || null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.sweep) refuseSignedInSweep(opts.auth);
-  const loaded = loadInput(opts.input, { stage: opts.stage });
-  const { experiences, problems } = loaded;
+  const { experiences, problems, surface } = loadInput(opts.input, { stage: opts.stage });
   if (problems.length) throw new Error(problems.join("\n"));
-  const surface = surfaceOf(opts.input, loaded);
   const strict = Boolean(opts.strict || surface === "app");
   const url = opts.sweep ? sweepUrl(experiences, opts.base) : null;
 
