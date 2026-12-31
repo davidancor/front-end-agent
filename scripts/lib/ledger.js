@@ -29,8 +29,95 @@ const COSTS = {
 };
 
 const TAP_MIN_PX = { phone: 44, desktop: 24 };
+const TAP_SPACING_MIN_PX = 8;
 const SLOW_TTI_MS = 3000;
 const TEXT_INPUT_TYPES = ["text", "email", "tel"];
+const LEAKED_SPEC_TOKEN_RE = /\b(?:API\.\d{2,4}|UC-?\d{2,4}|(?:FR|NFR)-\d{3,5}|(?:DE|TB|CL)\.\d{1,4})\b/g;
+const LEAKED_REPO_PATH_RE = new RegExp(
+  `(?:^|[\\s("'\`])(${["", "(?:Users|home)", "[A-Za-z0-9._-]+", "[A-Za-z0-9._/-]+"].join("\\/")}|\\/private\\/tmp\\/[A-Za-z0-9._/-]+|\\b(?:services\\/(?:tenant-api|agent-job|publishing-adapter)|app\\/\\(client\\)|components\\/[a-z0-9-]+\\/[a-z0-9-]+\\.tsx)\\b)`,
+  "g",
+);
+
+function findLeakedEngineeringTokens(text, pathname = "") {
+  if (typeof text !== "string" || !text) return [];
+  const hits = [];
+  const seen = new Set();
+  for (const m of text.matchAll(LEAKED_SPEC_TOKEN_RE)) {
+    if (!seen.has(m[0])) {
+      seen.add(m[0]);
+      hits.push({ kind: "spec_token", token: m[0] });
+    }
+  }
+  if (!/^\/fleet(?:\/|$)/.test(String(pathname || ""))) {
+    for (const m of text.matchAll(LEAKED_REPO_PATH_RE)) {
+      if (!seen.has(m[1])) {
+        seen.add(m[1]);
+        hits.push({ kind: "repo_path", token: m[1] });
+      }
+    }
+  }
+  return hits;
+}
+
+function ergonomicsProblemsForEntry(entry) {
+  if (!isObject(entry)) return [];
+  const name = typeof entry.name === "string" && entry.name ? entry.name : "unnamed";
+  const variant = entry.size && entry.theme ? ` (${entry.size}/${entry.theme})` : "";
+  const label = `walk ${name}${variant}`;
+  const pg = isObject(entry.page) ? entry.page : {};
+  const erg = isObject(pg.ergonomics) ? pg.ergonomics : {};
+  const problems = [];
+
+  const dead = Array.isArray(erg.dead_controls) ? erg.dead_controls : [];
+  if (dead.length > 0) {
+    const sample = dead.slice(0, 3).map((d) => `${d.tag}${d.text ? ` "${d.text}"` : ""} (${d.reason})`).join(", ");
+    problems.push(`${label}: found ${dead.length} dead control(s): ${sample}`);
+  }
+
+  if (entry.theme === "dark" && Array.isArray(pg.low_contrast) && pg.low_contrast.length > 0) {
+    const sample = pg.low_contrast.slice(0, 3).map((c) => `"${c.text}" (${c.contrast}:1)`).join(", ");
+    problems.push(`${label}: dark-mode WCAG contrast failed on ${pg.low_contrast.length} text element(s): ${sample}`);
+  }
+
+  const primarySquint = pg.blur && isObject(pg.blur.primary_cta) ? pg.blur.primary_cta : null;
+  if (primarySquint && primarySquint.dominant === false) {
+    problems.push(`${label}: 8px blur squint primary-CTA dominance failed for "${primarySquint.text || primarySquint.target}" (contrast ${primarySquint.contrast}:1, score ${primarySquint.score})`);
+  }
+
+  if (entry.size === "phone") {
+    const undersized = Array.isArray(erg.undersized_taps) ? erg.undersized_taps : [];
+    if (undersized.length > 0) {
+      const sample = undersized.slice(0, 3).map((t) => `${t.tag}${t.text ? ` "${t.text}"` : ""} (${t.width}x${t.height}px)`).join(", ");
+      problems.push(`${label}: 44x44px tap target invariant failed on ${undersized.length} control(s): ${sample}`);
+    }
+    const crowded = Array.isArray(erg.crowded_taps) ? erg.crowded_taps : [];
+    if (crowded.length > 0) {
+      const sample = crowded.slice(0, 3).map((p) => `"${p.first}" vs "${p.second}" (${p.gap_px}px)`).join(", ");
+      problems.push(`${label}: ${TAP_SPACING_MIN_PX}px tap target spacing failed on ${crowded.length} pair(s): ${sample}`);
+    }
+  }
+
+  const pathname = typeof entry.path === "string" ? entry.path : "";
+  const domLeaks = Array.isArray(erg.leaked_tokens) ? erg.leaked_tokens : [];
+  const windowTexts = (Array.isArray(entry.windows) ? entry.windows : [])
+    .map((w) => {
+      const inv = Array.isArray(w?.inventory?.items) ? w.inventory.items.map((i) => i?.text || "").join(" ") : "";
+      return `${w?.text || ""}\n${inv}`;
+    })
+    .join("\n");
+  const windowLeaks = findLeakedEngineeringTokens(windowTexts, pathname);
+  const allLeakTokens = [...new Set([...domLeaks.map((l) => l.token), ...windowLeaks.map((l) => l.token)].filter(Boolean))];
+  if (allLeakTokens.length > 0) {
+    problems.push(`${label}: leaked internal engineering token(s) or repo path(s) on client screen: ${allLeakTokens.slice(0, 5).join(", ")}`);
+  }
+
+  const clutter = Array.isArray(erg.cognitive_clutter) ? erg.cognitive_clutter : [];
+  if (clutter.length > 0) {
+    problems.push(`${label}: cognitive clutter check failed (${clutter.map((c) => `${c.kind}:${c.count}`).join(", ")})`);
+  }
+
+  return problems;
+}
 
 const FLAGS = {
   "below-first-screen": ({ scrolled }) => scrolled > 0,
@@ -126,11 +213,12 @@ function themeChanges(entries) {
 
 // The count is null when no sweep ran.
 function summarize(entries, sweep = null, { strict = false } = {}) {
-  const result = { ok: true, drifted: 0, over_baseline: 0, known: 0, proposed_issues: 0, axe_violations: 0, errors: 0, dead_controls: null };
+  const result = { ok: true, drifted: 0, over_baseline: 0, known: 0, proposed_issues: 0, axe_violations: 0, ergonomics_violations: 0, errors: 0, dead_controls: null };
   if (sweep) result.dead_controls = sweep.controls.filter((c) => c.verdict !== VERDICTS.ok).length;
   for (const e of entries) {
     if (e.error) result.errors += 1;
     result.axe_violations += Array.isArray(e.axe) ? e.axe.length : 0;
+    result.ergonomics_violations += ergonomicsProblemsForEntry(e).length;
     const exps = Array.isArray(e.expectations) ? e.expectations : [];
     const overLen = Array.isArray(e.budget?.over) ? e.budget.over.length : 0;
     const drifted = exps.filter((x) => x.state === "drifted").length;
@@ -142,7 +230,8 @@ function summarize(entries, sweep = null, { strict = false } = {}) {
       result.proposed_issues += drifted + overLen;
     }
   }
-  result.ok = result.drifted === 0 && result.over_baseline === 0 && result.errors === 0 && (!strict || (result.proposed_issues === 0 && result.axe_violations === 0));
+  const sweepDead = result.dead_controls !== null && result.dead_controls > 0;
+  result.ok = result.drifted === 0 && result.over_baseline === 0 && result.errors === 0 && (!strict || (result.proposed_issues === 0 && result.axe_violations === 0 && !sweepDead && result.ergonomics_violations === 0));
   return result;
 }
 
@@ -323,15 +412,24 @@ function walkExerciseProblems({ ledgers = [], catalog = null, stageWalkStems = [
       }
       return entry;
     });
+    const recordedSweepDead = (Array.isArray(ledgers) ? ledgers : []).reduce((sum, l) => {
+      const n = l?.result?.dead_controls;
+      return sum + (Number.isInteger(n) && n > 0 ? n : 0);
+    }, 0);
     const summary = summarize(entriesForSummarize, null, { strict: true });
-    if (!summary.ok) {
+    if (!summary.ok || recordedSweepDead > 0) {
       const counts = [];
       if (summary.errors > 0) counts.push(`errors: ${summary.errors}`);
       if (summary.drifted > 0) counts.push(`drifted: ${summary.drifted}`);
       if (summary.over_baseline > 0) counts.push(`over_baseline: ${summary.over_baseline}`);
       if (summary.proposed_issues > 0) counts.push(`proposed_issues: ${summary.proposed_issues}`);
       if (summary.axe_violations > 0) counts.push(`axe_violations: ${summary.axe_violations}`);
+      if (recordedSweepDead > 0) counts.push(`dead_controls: ${recordedSweepDead}`);
+      if (summary.ergonomics_violations > 0) counts.push(`ergonomics_violations: ${summary.ergonomics_violations}`);
       problems.push(`strict app ledger check failed (${counts.join(", ")})`);
+    }
+    for (const entry of entriesForSummarize) {
+      problems.push(...ergonomicsProblemsForEntry(entry));
     }
   }
 
@@ -571,7 +669,7 @@ function writeLedger(runDir, ledger) {
 }
 
 module.exports = {
-  COSTS, TAP_MIN_PX, SLOW_TTI_MS, VERDICTS, WALK_FLAGS, DEFECT_TAGS, MUTATING_STEP_KINDS,
+  COSTS, TAP_MIN_PX, TAP_SPACING_MIN_PX, SLOW_TTI_MS, VERDICTS, WALK_FLAGS, DEFECT_TAGS, MUTATING_STEP_KINDS,
   effectOf, verdictOf, flagsFor, judge, counted, totalsOf, budgetOf, summarize, buildLedger, writeLedger,
-  hasMatchingBlockedDefectFinding, walkExerciseProblems,
+  hasMatchingBlockedDefectFinding, walkExerciseProblems, findLeakedEngineeringTokens, ergonomicsProblemsForEntry,
 };

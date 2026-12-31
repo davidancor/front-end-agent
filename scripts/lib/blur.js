@@ -55,7 +55,9 @@ function paintCandidates(viewport) {
     const right = Math.min(viewport.width, r.right);
     const bottom = Math.min(viewport.height, r.bottom);
     if (right - left <= 0 || bottom - top <= 0 || (right - left) * (bottom - top) < 400) continue;
-    found.push({ order: order++, tag, target: selectorOf(el), text: clip(el.innerText || el.value || el.getAttribute("alt") || el.getAttribute("aria-label"), 60), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) });
+    const primaryCta = el.matches('[data-primary-cta], .bg-button-primary:not(:disabled):not([aria-disabled="true"]), [data-variant="primary"]:not(:disabled):not([aria-disabled="true"])');
+    const interactive = primaryCta || el.matches('a[href], button:not(:disabled), input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [role=button]:not([aria-disabled="true"]), [role=link]:not([aria-disabled="true"])');
+    found.push({ order: order++, tag, target: selectorOf(el), text: clip(el.innerText || el.value || el.getAttribute("alt") || el.getAttribute("aria-label"), 60), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), primaryCta, interactive });
   }
   return found
     .sort((a, b) => b.width * b.height - a.width * a.height)
@@ -125,6 +127,10 @@ async function blurInPage({ png, scale, blurPx, candidates }) {
   const clamp = (v, max) => Math.min(Math.max(Math.round(v), 0), max);
 
   let loudest = null;
+  let bestPrimary = null;
+  let bestSecondaryInteractive = null;
+  let bestLoudBackdrop = null;
+  const fullArea = w * h;
   for (const c of candidates) {
     const x0 = clamp(c.x * scale, w);
     const y0 = clamp(c.y * scale, h);
@@ -147,9 +153,33 @@ async function blurInPage({ png, scale, blurPx, candidates }) {
     const lo = Math.min(lum(inside), lum(ring));
     const contrast = (hi + 0.05) / (lo + 0.05);
     const score = c.width * c.height * (contrast - 1);
-    if (score > 0 && (!loudest || score >= loudest.score)) loudest = { tag: c.tag, target: c.target, text: c.text, box: { x: c.x, y: c.y, width: c.width, height: c.height }, contrast: Math.round(contrast * 100) / 100, score: Math.round(score) };
+    if (score <= 0) continue;
+    const item = {
+      tag: c.tag,
+      target: c.target,
+      text: c.text,
+      box: { x: c.x, y: c.y, width: c.width, height: c.height },
+      contrast: Math.round(contrast * 100) / 100,
+      score: Math.round(score),
+    };
+    const subtleContainerBackdrop = !c.interactive && inner > fullArea * 0.4 && contrast < 1.35;
+    if (!subtleContainerBackdrop && (!loudest || score >= loudest.score)) loudest = item;
+    if (c.primaryCta && (!bestPrimary || item.score >= bestPrimary.score)) bestPrimary = item;
+    else if (c.interactive && !c.primaryCta && (!bestSecondaryInteractive || item.score >= bestSecondaryInteractive.score)) {
+      bestSecondaryInteractive = item;
+    } else if (!c.interactive && contrast >= 3 && (!bestLoudBackdrop || item.score >= bestLoudBackdrop.score)) {
+      bestLoudBackdrop = item;
+    }
   }
-  return { png: blurred.toDataURL("image/png").split(",")[1], loudest };
+  let primary_cta = null;
+  if (bestPrimary) {
+    const dominant =
+      bestPrimary.contrast >= 3 &&
+      (!bestSecondaryInteractive || bestPrimary.score >= bestSecondaryInteractive.score) &&
+      (!bestLoudBackdrop || bestPrimary.score * 2.5 >= bestLoudBackdrop.score);
+    primary_cta = { ...bestPrimary, dominant };
+  }
+  return { png: blurred.toDataURL("image/png").split(",")[1], loudest, primary_cta };
 }
 
 // The candidates are read on the walk's own page while it still shows the landing screen.
@@ -169,7 +199,7 @@ async function blurFirstScreen({ browser, size, theme, runDir, shot, candidates 
       const done = await blank.evaluate(blurInPage, { png, scale: size.viewport.scale, blurPx: BLUR_CSS_PX, candidates });
       const file = shot.replace(/\.png$/, "-blur.png");
       fs.writeFileSync(path.join(runDir, file), Buffer.from(done.png, "base64"));
-      return { shot: file, blur_px: BLUR_CSS_PX, loudest: done.loudest };
+      return { shot: file, blur_px: BLUR_CSS_PX, loudest: done.loudest, ...(done.primary_cta ? { primary_cta: done.primary_cta } : {}) };
     } finally {
       await blank.close().catch(() => {});
     }

@@ -423,14 +423,31 @@ function textFacts() {
   };
   const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   const over = (top, under) => [0, 1, 2].map((i) => Math.round(top[i] * top[3] + under[i] * (1 - top[3])));
+  const gradientColor = (bgImage) => {
+    if (!bgImage || bgImage === "none" || bgImage.includes("url(")) return null;
+    const tokens = bgImage.match(/#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|color-mix)\([^)]+\)/g);
+    if (!tokens || !tokens.length) return null;
+    const parsed = tokens.map(rgba).filter((c) => c[3] > 0);
+    if (!parsed.length) return null;
+    const avg = [0, 1, 2, 3].map((i) => parsed.reduce((sum, c) => sum + c[i], 0) / parsed.length);
+    return [Math.round(avg[0]), Math.round(avg[1]), Math.round(avg[2]), avg[3]];
+  };
+  const isDarkDoc = document.documentElement.classList.contains("dark") ||
+    getComputedStyle(document.documentElement).colorScheme === "dark";
+  const rootBase = isDarkDoc ? [0, 0, 0] : [255, 255, 255];
   const backgroundOf = (el) => {
     const stack = [];
     for (let n = el; n; n = n.parentElement) {
-      const c = rgba(getComputedStyle(n).backgroundColor);
+      const cs = getComputedStyle(n);
+      let c = rgba(cs.backgroundColor);
+      if (c[3] === 0) {
+        const grad = gradientColor(cs.backgroundImage);
+        if (grad) c = grad;
+      }
       if (c[3] > 0) stack.push(c);
       if (c[3] >= 1) break;
     }
-    return stack.reduceRight((base, layer) => over(layer, base), [255, 255, 255]);
+    return stack.reduceRight((base, layer) => over(layer, base), rootBase);
   };
   const clip = (el, n) => el.textContent.trim().replace(/\s+/g, " ").slice(0, n);
 
@@ -923,4 +940,180 @@ function uxFacts() {
   return out;
 }
 
-module.exports = { uxFacts, layoutFacts, windowLayout, textFacts, smallTaps, radii, headerFacts, frames, charts, mainHtml, describeFocus, focusableCount, controlLabels, jumpLinks, choices, adLook, runAxe, paintProbe, paintFacts };
+function ergonomicsFacts(opts) {
+  const enforceTouch44 = Boolean(opts && opts.enforceTouch44);
+  const minTapPx = enforceTouch44 ? 44 : 24;
+  const minGapPx = Number.isFinite(opts && opts.minGapPx) ? opts.minGapPx : 8;
+  const out = {
+    dead_controls: [],
+    undersized_taps: [],
+    crowded_taps: [],
+    leaked_tokens: [],
+    cognitive_clutter: [],
+  };
+  try {
+    if (!document.body) return out;
+    const clip = (s, n = 48) => String(s || "").trim().replace(/\s+/g, " ").slice(0, n);
+    const drawn = (el) => {
+      try {
+        return !!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest('[aria-hidden="true"], [inert]');
+      } catch {
+        return false;
+      }
+    };
+    const disabledOf = (el) => Boolean(el.disabled || el.getAttribute("aria-disabled") === "true" || el.closest("fieldset:disabled"));
+    const labelOf = (el) => clip(
+      /^(input|select|textarea)$/i.test(el.tagName)
+        ? el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.name || el.id
+        : el.innerText || el.textContent || el.getAttribute("aria-label") || el.getAttribute("title") || el.id,
+    );
+    const hasReactActionHandler = (el) => {
+      const HANDLERS = ["onClick", "onPress", "onPointerDown", "onMouseDown", "onKeyDown", "onChange", "onSelect"];
+      for (let node = el; node && node !== document.body; node = node.parentElement) {
+        const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
+        if (key && node[key] && HANDLERS.some((h) => typeof node[key][h] === "function")) return true;
+        if (node !== el && node.matches("main, section, article, form, nav, header, footer")) break;
+      }
+      return false;
+    };
+    const isReactMounted = (el) => Object.keys(el).some((k) => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$"));
+
+    // 1. Dead controls (inert links and unbound buttons)
+    const interactiveCandidates = [...document.querySelectorAll(
+      "a, button, summary, input:not([type=hidden]), select, textarea, [role=button], [role=link], [role=switch], [role=tab]",
+    )].filter((el) => drawn(el) && !disabledOf(el));
+
+    for (const el of interactiveCandidates) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const tag = el.tagName.toLowerCase();
+      const role = (el.getAttribute("role") || "").trim().split(/\s+/)[0];
+      const hasInlineClick = typeof el.onclick === "function" || Boolean(el.getAttribute("onclick"));
+
+      if (tag === "a" || role === "link") {
+        const rawHref = el.getAttribute("href");
+        const deadHref =
+          rawHref === null ||
+          rawHref.trim() === "" ||
+          rawHref.trim() === "#" ||
+          /^javascript:\s*(?:void\s*\(\s*0\s*\)|0|;)?\s*$/i.test(rawHref.trim());
+        if (deadHref && !hasInlineClick && !hasReactActionHandler(el)) {
+          if (out.dead_controls.length < 20) {
+            out.dead_controls.push({ tag, id: el.id || null, text: labelOf(el), reason: rawHref === null ? "missing-href" : "inert-href" });
+          }
+        }
+      } else if (tag === "button" || role === "button") {
+        if (el.hasAttribute("data-dead-control")) {
+          if (out.dead_controls.length < 20) {
+            out.dead_controls.push({ tag, id: el.id || null, text: labelOf(el), reason: "marked-dead-control" });
+          }
+          continue;
+        }
+        if (tag === "summary" || el.closest("summary, label")) continue;
+        const typeAttr = (el.getAttribute("type") || (tag === "button" ? "submit" : "")).toLowerCase();
+        const submitsForm = (typeAttr === "submit" || typeAttr === "reset") && Boolean(el.form || el.closest("form"));
+        const declarativeTrigger =
+          el.hasAttribute("popovertarget") ||
+          el.hasAttribute("commandfor") ||
+          el.hasAttribute("aria-controls") ||
+          el.hasAttribute("aria-expanded") ||
+          el.hasAttribute("aria-haspopup") ||
+          el.hasAttribute("data-slot");
+        if (!submitsForm && !declarativeTrigger && !hasInlineClick && isReactMounted(el) && !hasReactActionHandler(el)) {
+          if (out.dead_controls.length < 20) {
+            out.dead_controls.push({ tag, id: el.id || null, text: labelOf(el), reason: "unbound-react-button" });
+          }
+        }
+      }
+    }
+
+    // 2. 44x44px minimum tap targets + 8px target spacing on touch / phone viewports
+    if (enforceTouch44) {
+      const touchTargets = [];
+      for (const el of interactiveCandidates) {
+        const cs = getComputedStyle(el);
+        if (cs.display === "inline" && el.closest("p, li, figcaption, dd, blockquote")) continue;
+        if (el.closest('table td, table th, [role="gridcell"], nav[aria-label*="breadcrumb" i]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.width < minTapPx - 0.5 || r.height < minTapPx - 0.5) {
+          if (out.undersized_taps.length < 20) {
+            out.undersized_taps.push({
+              tag: el.tagName.toLowerCase(),
+              id: el.id || null,
+              text: labelOf(el),
+              width: Math.round(r.width * 10) / 10,
+              height: Math.round(r.height * 10) / 10,
+            });
+          }
+        }
+        if (r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) {
+          touchTargets.push({
+            el,
+            text: labelOf(el) || el.tagName.toLowerCase(),
+            rect: r,
+            group: el.closest('[role="tablist"], [role="radiogroup"], [role="group"], [data-slot="button-group"]'),
+          });
+        }
+      }
+      for (let i = 0; i < touchTargets.length && out.crowded_taps.length < 20; i++) {
+        for (let j = i + 1; j < touchTargets.length && out.crowded_taps.length < 20; j++) {
+          const a = touchTargets[i];
+          const b = touchTargets[j];
+          if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+          if (a.group && a.group === b.group) continue;
+          const dx = Math.max(0, a.rect.left - b.rect.right, b.rect.left - a.rect.right);
+          const dy = Math.max(0, a.rect.top - b.rect.bottom, b.rect.top - a.rect.bottom);
+          const gap = Math.hypot(dx, dy);
+          if (gap < minGapPx - 0.5) {
+            out.crowded_taps.push({
+              first: a.text,
+              second: b.text,
+              gap_px: Math.round(gap * 10) / 10,
+            });
+          }
+        }
+      }
+    }
+
+    // 3. Zero-leaked-engineering-tokens & cognitive-clutter checks
+    const isOperatorFleet = /^\/fleet(?:\/|$)/.test(location.pathname || "");
+    const visibleText = ((document.querySelector("main, [role=main]") || document.body).innerText || "").slice(0, 80000);
+    const specRe = /\b(?:API\.\d{2,4}|UC-?\d{2,4}|(?:FR|NFR)-\d{3,5}|(?:DE|TB|CL)\.\d{1,4})\b/g;
+    for (const hit of visibleText.matchAll(specRe)) {
+      if (out.leaked_tokens.length >= 20) break;
+      out.leaked_tokens.push({ kind: "spec_token", token: hit[0] });
+    }
+    if (!isOperatorFleet) {
+      const fsPrefix = ["", "(?:Users|home)", "[A-Za-z0-9._-]+", "[A-Za-z0-9._/-]+"].join("\\/");
+      const pathRe = new RegExp(
+        `(?:^|[\\s("'\`])(${fsPrefix}|\\/private\\/tmp\\/[A-Za-z0-9._/-]+|\\b(?:services\\/(?:tenant-api|agent-job|publishing-adapter)|app\\/\\(client\\)|components\\/[a-z0-9-]+\\/[a-z0-9-]+\\.tsx)\\b)`,
+        "g",
+      );
+      for (const hit of visibleText.matchAll(pathRe)) {
+        if (out.leaked_tokens.length >= 20) break;
+        out.leaked_tokens.push({ kind: "repo_path", token: hit[1] });
+      }
+    }
+
+    // Cognitive clutter: competing primary CTAs inside a single dialog or header action bar
+    for (const scope of document.querySelectorAll('header, [role="dialog"], dialog[open]')) {
+      if (!drawn(scope)) continue;
+      const primaries = [...scope.querySelectorAll(
+        '[data-primary-cta], .bg-button-primary:not(:disabled):not([aria-disabled="true"]), [data-variant="primary"]:not(:disabled):not([aria-disabled="true"])',
+      )].filter((el) => drawn(el) && !disabledOf(el));
+      if (primaries.length > 2 && out.cognitive_clutter.length < 10) {
+        out.cognitive_clutter.push({
+          kind: "competing_primary_ctas",
+          scope: scope.tagName.toLowerCase(),
+          count: primaries.length,
+        });
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+module.exports = { uxFacts, ergonomicsFacts, layoutFacts, windowLayout, textFacts, smallTaps, radii, headerFacts, frames, charts, mainHtml, describeFocus, focusableCount, controlLabels, jumpLinks, choices, adLook, runAxe, paintProbe, paintFacts };
